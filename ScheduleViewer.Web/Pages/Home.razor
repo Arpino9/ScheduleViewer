@@ -58,7 +58,14 @@
             }
         </section>
         <section class="detail-header">
-            <div><h1>@DateLabel</h1><span class="weather"><b>@Weather.Icon</b> @Weather.Text <small>@Weather.Temp</small></span></div>
+            <div>
+                <div class="date-navigation">
+                    <button class="outline-button" aria-label="前日" title="前日" @onclick="() => SelectDateAsync(selectedDate.AddDays(-1))">←</button>
+                    <h1 aria-live="polite">@DateLabel</h1>
+                    <button class="outline-button" aria-label="翌日" title="翌日" @onclick="() => SelectDateAsync(selectedDate.AddDays(1))">→</button>
+                </div>
+                <span class="weather"><b>@Weather.Icon</b> @Weather.Text <small>@Weather.Temp</small></span>
+            </div>
             <button class="outline-button" @onclick="GoToday">今日</button>
         </section>
         <nav class="tabs">
