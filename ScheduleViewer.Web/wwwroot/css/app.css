@@ -32,3 +32,14 @@ main{min-width:0;flex:1;height:100vh;display:flex;flex-direction:column}.mobile-
 @media(max-width:620px){.exercise-summary{padding:14px}.exercise-stat-grid{grid-template-columns:1fr}.exercise-stat-grid article{padding:16px}.exercise-summary-heading{flex-wrap:wrap}.exercise-summary-heading h3{font-size:20px}.exercise-summary-panel{padding:16px}.exercise-session{padding:16px}.exercise-zone>div:first-child{flex-wrap:wrap}}
 
 .modal.exercise-detail-modal{display:flex;flex-direction:column;max-height:calc(100dvh - 40px)}.exercise-detail-modal>header,.exercise-detail-modal>footer{flex-shrink:0}.exercise-summary{overflow-y:auto;min-height:0}
+
+.detail-header>div { flex-wrap: wrap; row-gap: 6px; }
+.detail-header>.outline-button { flex-shrink: 0; }
+.date-navigation { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.date-navigation button { width: 36px; height: 36px; padding: 0; font-size: 18px; }
+@media (max-width: 380px) {
+    .date-navigation { gap: 4px; }
+    .date-navigation button { width: 32px; }
+    .detail-header h1 { font-size: 16px; }
+    .detail-header>.outline-button { padding-inline: 7px; }
+}
