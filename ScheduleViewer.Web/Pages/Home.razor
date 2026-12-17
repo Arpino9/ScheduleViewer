@@ -288,7 +288,22 @@
                                     @if (item.Thumbnail.Length > 0) { <img src="@item.Thumbnail" alt="@item.Title" /> } else { <div class="anime-art">📺</div> }
                                     @if (item.EpisodeThumbnail.Length > 0) { <img src="@item.EpisodeThumbnail" alt="@item.SubTitle" /> }
                                 </div>
-                                <div class="anime-info"><small>@item.WatchedFrom</small><h3>@item.Title</h3><strong>第 @item.Part 話 @if (item.EpisodesCount.Length > 0) { <text>/ 全 @item.EpisodesCount 話</text> }</strong>@if (item.SubTitle.Length > 0) { <h4>@item.SubTitle</h4> }<p>@item.Caption</p>@if (item.SeasonYear.Length > 0 || item.SeasonName.Length > 0) { <dl><dt>制作</dt><dd>@item.SeasonYear @item.SeasonName</dd></dl> }@if (item.Cast.Length > 0) { <dl><dt>キャスト</dt><dd>@item.Cast</dd></dl> }<div class="anime-links">@if (item.OfficialSiteUrl.Length > 0) { <a href="@item.OfficialSiteUrl" target="_blank" rel="noopener">公式サイト ↗</a> }@if (item.WikipediaUrl.Length > 0) { <a href="@item.WikipediaUrl" target="_blank" rel="noopener">Wikipedia ↗</a> }</div></div>
+                                <div class="anime-info"><small>@item.WatchedFrom</small><h3>@item.Title</h3><strong>第 @item.Part 話 @if (item.EpisodesCount.Length > 0) { <text>/ 全 @item.EpisodesCount 話</text> }</strong>@if (item.SubTitle.Length > 0) { <h4>@item.SubTitle</h4> }<p>@item.Caption</p>@if (item.SeasonYear.Length > 0 || item.SeasonName.Length > 0) { <dl><dt>制作</dt><dd>@item.SeasonYear @item.SeasonName</dd></dl> }@if (item.Cast.Length > 0) { <dl><dt>キャスト</dt><dd>@item.Cast</dd></dl> }
+                                    <div class="anime-links">
+                                        @if (item.OfficialSiteUrl.Length > 0)
+                                        {
+                                            <a href="@item.OfficialSiteUrl" target="_blank" rel="noopener">公式サイト ↗</a>
+                                        }
+                                        @if (item.WikipediaUrl.Length > 0)
+                                        {
+                                            <a href="@item.WikipediaUrl" target="_blank" rel="noopener">Wikipedia ↗</a>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.Title))
+                                        {
+                                            <a href="@PixivDictionary.GetArticleUrl(item.Title)" target="_blank" rel="noopener">ピクシブ百科事典 ↗</a>
+                                        }
+                                    </div>
+                                </div>
                             </article>
                         }
                     </div>
