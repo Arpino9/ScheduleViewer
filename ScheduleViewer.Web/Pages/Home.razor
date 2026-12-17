@@ -300,6 +300,7 @@
                                         }
                                         @if (!string.IsNullOrWhiteSpace(item.Title))
                                         {
+                                            <a href="@NiconicoDictionary.GetArticleUrl(item.Title)" target="_blank" rel="noopener">ニコニコ大百科 ↗</a>
                                             <a href="@PixivDictionary.GetArticleUrl(item.Title)" target="_blank" rel="noopener">ピクシブ百科事典 ↗</a>
                                         }
                                     </div>
