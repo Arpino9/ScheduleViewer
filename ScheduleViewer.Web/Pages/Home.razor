@@ -266,7 +266,20 @@
                         {
                             <article class="book">
                                 @if (item.Thumbnail.Length > 0) { <img class="book-image" src="@item.Thumbnail" alt="@item.Title" /> } else { <div class="cover">BOOK</div> }
-                                <div><span>@(item.Type.Length > 0 ? item.Type : "読書記録")</span><h2>@item.Title</h2><p class="book-byline">@item.Author @if (item.Publisher.Length > 0) { <text>・ @item.Publisher</text> }</p><p class="book-caption">@item.Caption</p><div class="book-meta"><small>@item.ReadDate.ToString("yyyy/MM/dd")</small>@if (item.Rating.Length > 0) { <small>評価 @item.Rating</small> }@if (item.Isbn13.Length > 0) { <small>ISBN @item.Isbn13</small> }</div></div>
+                                <div>
+                                    <span>@(item.Type.Length > 0 ? item.Type : "読書記録")</span>
+                                    <h2>@item.Title</h2>
+                                    <p class="book-byline">@item.Author @if (item.Publisher.Length > 0) { <text>・ @item.Publisher</text> }</p>
+                                    <p class="book-caption">@item.Caption</p>
+                                    <div class="book-meta"><small>@item.ReadDate.ToString("yyyy/MM/dd")</small>@if (item.Rating.Length > 0) { <small>評価 @item.Rating</small> }@if (item.Isbn13.Length > 0) { <small>ISBN @item.Isbn13</small> }</div>
+                                    @if (BookLinks.Create(item.Title, item.Isbn10, item.Isbn13) is { } links)
+                                    {
+                                        <div class="media-links">
+                                            <a href="@links.Booklog" target="_blank" rel="noopener">ブクログ ↗</a>
+                                            <a href="@links.Bookmeter" target="_blank" rel="noopener">読書メーター ↗</a>
+                                        </div>
+                                    }
+                                </div>
                             </article>
                         }
                     </div>
@@ -289,7 +302,7 @@
                                     @if (item.EpisodeThumbnail.Length > 0) { <img src="@item.EpisodeThumbnail" alt="@item.SubTitle" /> }
                                 </div>
                                 <div class="anime-info"><small>@item.WatchedFrom</small><h3>@item.Title</h3><strong>第 @item.Part 話 @if (item.EpisodesCount.Length > 0) { <text>/ 全 @item.EpisodesCount 話</text> }</strong>@if (item.SubTitle.Length > 0) { <h4>@item.SubTitle</h4> }<p>@item.Caption</p>@if (item.SeasonYear.Length > 0 || item.SeasonName.Length > 0) { <dl><dt>制作</dt><dd>@item.SeasonYear @item.SeasonName</dd></dl> }@if (item.Cast.Length > 0) { <dl><dt>キャスト</dt><dd>@item.Cast</dd></dl> }
-                                    <div class="anime-links">
+                                    <div class="media-links">
                                         @if (item.OfficialSiteUrl.Length > 0)
                                         {
                                             <a href="@item.OfficialSiteUrl" target="_blank" rel="noopener">公式サイト ↗</a>
