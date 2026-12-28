@@ -19,12 +19,13 @@ public sealed class ScheduleViewerApiClientContractTests
                 return Json(JsonSerializer.Serialize(new[] { new { title = calendarTitle, description = "" } }));
             if (request.RequestUri.AbsolutePath == "/api/anime")
             {
+                Assert.Contains($"&episode={part}", request.RequestUri.Query);
                 Assert.Contains("first=100&", request.RequestUri.Query);
                 Assert.Contains($"title={Uri.EscapeDataString(title)}&", request.RequestUri.Query);
                 var candidates = Enumerable.Range(0, 13).Select(i => new
                 {
-                    title = i == 0 ? "キングダム 第3シリーズ" : $"別作品{i}", seasonYear = "2020", episodesCount = "26"
-                }).Append(new { title, seasonYear = year, episodesCount = "39" });
+                    airDate = "2020-01-01", title = i == 0 ? "キングダム 第3シリーズ" : $"別作品{i}", seasonYear = "2020", episodesCount = "26"
+                }).Append(new { airDate = "2013-03-02", title, seasonYear = year, episodesCount = "39" });
                 return Json(JsonSerializer.Serialize(candidates));
             }
             return Json("{}");
@@ -34,6 +35,7 @@ public sealed class ScheduleViewerApiClientContractTests
         Assert.Equal(title, anime.Title);
         Assert.Equal(part, anime.Part);
         Assert.Equal(year, anime.SeasonYear);
+        Assert.Equal(new DateOnly(2013, 3, 2), anime.AirDate);
         Assert.Equal("39", anime.EpisodesCount);
     }
 
@@ -50,6 +52,7 @@ public sealed class ScheduleViewerApiClientContractTests
         });
         var anime = Assert.Single(await CreateClient(handler).GetAnimeAsync(new DateOnly(2026, 9, 27)));
         Assert.Equal(expectedTitle, anime.Title);
+        Assert.Null(anime.AirDate);
         Assert.Empty(anime.SeasonYear);
         Assert.Empty(anime.EpisodesCount);
     }

@@ -2,6 +2,7 @@ namespace ScheduleViewer.Web.Models;
 
 internal sealed class AnimeApiDto
 {
+    public DateOnly? AirDate { get; set; }
     public string Title { get; set; } = string.Empty;
     public string SeasonName { get; set; } = string.Empty;
     public string SeasonYear { get; set; } = string.Empty;

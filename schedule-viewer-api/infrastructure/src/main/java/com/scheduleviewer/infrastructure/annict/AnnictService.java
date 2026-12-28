@@ -30,9 +30,11 @@ public class AnnictService {
 
     private final AppProperties props;
     private final SpreadsheetService spreadsheetService;
+    private final SyoboiCalendarService calendar;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public AnnictService(AppProperties props, SpreadsheetService spreadsheetService) {
+    public AnnictService(AppProperties props, SpreadsheetService spreadsheetService, SyoboiCalendarService calendar) {
+        this.calendar = calendar;
         this.props = props;
         this.spreadsheetService = spreadsheetService;
     }
@@ -45,6 +47,10 @@ public class AnnictService {
      * @param castFirst キャスト取得件数
      */
     public List<AnimeEntity> fetch(String title, int first, int castFirst) throws Exception {
+        return fetch(title, first, castFirst, null);
+    }
+
+    public List<AnimeEntity> fetch(String title, int first, int castFirst, Integer episode) throws Exception {
         String query = """
                 query ($titles: [String!], $first: Int, $castFirst: Int) {
                   searchWorks(titles: $titles, first: $first) {
@@ -55,6 +61,7 @@ public class AnnictService {
                       officialSiteUrl
                       wikipediaUrl
                       episodesCount
+                      syobocalTid
                       image {
                         recommendedImageUrl
                         twitterAvatarUrl
@@ -89,14 +96,14 @@ public class AnnictService {
         var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
         log.debug("Annict レスポンス: {}", response.body());
 
-        return parseResponse(response.body());
+        return parseResponse(response.body(), title, episode);
     }
 
     public List<AnimeEntity> fetch(String title) throws Exception {
         return fetch(title, 5, 10);
     }
 
-    private List<AnimeEntity> parseResponse(String json) throws Exception {
+    List<AnimeEntity> parseResponse(String json, String requestedTitle, Integer episode) throws Exception {
         JsonNode root   = mapper.readTree(json);
         JsonNode nodes  = root.path("data").path("searchWorks").path("nodes");
 
@@ -112,6 +119,8 @@ public class AnnictService {
                 caption = node.path("synopsis").asText("");
             }
 
+            var airDate = episode != null && normalize(title).equals(normalize(requestedTitle))
+                    ? calendar.airDate(node.path("syobocalTid").asInt(), episode) : null;
             result.add(new AnimeEntity(
                     true,
                     title,
@@ -123,9 +132,13 @@ public class AnnictService {
                     cast,
                     thumbnail,
                     "", "", "",
-                    caption));
+                    caption, airDate == null ? null : airDate.toString()));
         }
         return result;
+    }
+
+    private static String normalize(String title) {
+        return title.replace('_', ' ').replaceAll("(?U)\\s+", " ").trim();
     }
 
     private String convertCasts(JsonNode casts) {
