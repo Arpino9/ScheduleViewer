@@ -30,7 +30,8 @@ public class AnimeController {
     public List<AnimeEntity> search(
             @RequestParam String title,
             @RequestParam(defaultValue = "5")  int first,
-            @RequestParam(defaultValue = "10") int castFirst) throws Exception {
-        return annictService.fetch(title, first, castFirst);
+            @RequestParam(defaultValue = "10") int castFirst,
+            @RequestParam(required = false) Integer episode) throws Exception {
+        return annictService.fetch(title, first, castFirst, episode);
     }
 }

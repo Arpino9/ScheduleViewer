@@ -14,4 +14,5 @@ public sealed record AnimeRecord(
     string Thumbnail,
     string EpisodeThumbnail,
     string OfficialSiteUrl,
-    string WikipediaUrl);
+    string WikipediaUrl,
+    DateOnly? AirDate);

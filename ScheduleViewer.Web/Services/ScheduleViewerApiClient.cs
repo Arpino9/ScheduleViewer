@@ -562,8 +562,9 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
             var matchTitle = GetAnimeMatchTitle(normalizedTitle);
             var part = GetPart(normalizedTitle);
 
+            var episodeQuery = part.Length > 0 ? $"&episode={part}" : string.Empty;
             var animeTask = GetOrDefaultAsync<List<AnimeApiDto>>(
-                $"api/anime?title={Uri.EscapeDataString(matchTitle)}&first=100&castFirst=10", cancellationToken);
+                $"api/anime?title={Uri.EscapeDataString(matchTitle)}&first=100&castFirst=10{episodeQuery}", cancellationToken);
             var thumbnailTask = GetOrDefaultAsync<Dictionary<string, string>>(
                 $"api/spreadsheet/thumbnail?title={Uri.EscapeDataString(matchTitle)}", cancellationToken);
             var episodeThumbnailTask = GetOrDefaultAsync<Dictionary<string, string>>(
@@ -589,7 +590,8 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
                 DictionaryValue(thumbnailData, "url", anime?.Thumbnail),
                 DictionaryValue(episodeThumbnailData, "url"),
                 anime?.OfficialSiteUrl ?? string.Empty,
-                anime?.WikipediaUrl ?? string.Empty));
+                anime?.WikipediaUrl ?? string.Empty,
+                anime?.AirDate));
         }
 
         return results;

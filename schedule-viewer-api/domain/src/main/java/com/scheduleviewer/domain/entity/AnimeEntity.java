@@ -18,6 +18,7 @@ public final class AnimeEntity {
     private final String subTitle;
     private final String watchedFrom;
     private final String caption;
+    private final String airDate;
 
     public AnimeEntity(
             boolean registeredAnnict,
@@ -32,7 +33,8 @@ public final class AnimeEntity {
             String part,
             String subTitle,
             String watchedFrom,
-            String caption) {
+            String caption,
+            String airDate) {
         this.registeredAnnict = registeredAnnict;
         this.title            = title;
         this.seasonName       = seasonName;
@@ -46,6 +48,7 @@ public final class AnimeEntity {
         this.subTitle         = subTitle;
         this.watchedFrom      = watchedFrom;
         this.caption          = caption;
+        this.airDate          = airDate;
     }
 
     /** Annictに登録されているか */
@@ -86,6 +89,8 @@ public final class AnimeEntity {
 
     /** 概要 */
     public String getCaption() { return caption; }
+
+    public String getAirDate() { return airDate; }
 
     /** シーズン(表示用) */
     public String displaySeason() {
