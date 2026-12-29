@@ -29,6 +29,7 @@
         </div>
         <div class="sidebar-actions">
             <button class="action anime" @onclick="ShowAnimeAchievements">★ 視聴済作品</button>
+            <button class="action anime" @onclick="ShowMonthlyAchievements">★ 月別実績</button>
             <button class="action reload" @onclick="Reload">↻ 全て再読込</button>
             <button class="action auth" @onclick="ShowSettingsModal">⚙ 設定</button>
             @if (AuthenticationEnabled)
@@ -342,7 +343,7 @@
 
 @if (modal is not null)
 {
-    <div class="modal-backdrop" @onclick="CloseModal"><section class="modal @(modal == "badges" ? "badges-modal" : modal == "map" ? "map-modal" : modal == "calendar" ? "calendar-modal" : modal == "exercise-detail" ? "exercise-detail-modal" : null)" @onclick:stopPropagation>
+    <div class="modal-backdrop" @onclick="CloseModal"><section class="modal @(modal is "badges" or "monthly" ? "badges-modal" : modal == "map" ? "map-modal" : modal == "calendar" ? "calendar-modal" : modal == "exercise-detail" ? "exercise-detail-modal" : null)" @onclick:stopPropagation>
         <header>
             @if (modal is "auth" or "import" or "google-fit") { <button class="modal-back" @onclick="GoBackSettings" aria-label="前に戻る">←</button> }
             <div><span>@ModalEyebrow</span><h2>@ModalTitle</h2></div><button @onclick="CloseModal" aria-label="閉じる">×</button>
@@ -350,6 +351,10 @@
         @if (modal == "badges")
         {
             <AnimeAchievements />
+        }
+        else if (modal == "monthly")
+        {
+            <MonthlyAchievements OnWatchDate="OpenWatchDateAsync" />
         }
         else if (modal == "map" && selectedMapLocation is not null)
         {
@@ -610,8 +615,8 @@
         new("⚖", "体重", FormatNumber(healthData.Weight, "0.0"), "kg")
     ];
     private long ExpenditureTotal => expenditureItems.Where(item => item.CanCalculate).Sum(item => item.Price);
-    private string ModalEyebrow => modal switch { "exercise-add" or "exercise-edit" or "exercise-delete" or "exercise-detail" => "GOOGLE HEALTH", "map" => "MAP", "calendar" => "GOOGLE CALENDAR", "badges" => "ANIME ACHIEVEMENTS", "anime" => "WATCH LOG", "box" or "photo" => "ATTACHMENT", "settings" or "import" or "google-fit" => "SETTINGS", _ => "ACCOUNT" };
-    private string ModalTitle => modal switch { "exercise-detail" => "運動サマリー", "exercise-delete" => "運動記録を削除", "exercise-add" => "運動記録を追加", "exercise-edit" => "運動記録を編集", "map" => mapAddress, "calendar" => "カレンダーに登録", "badges" => "視聴済作品", "anime" => "アニメ視聴登録", "box" => "📎 Box ファイル添付", "photo" => "📷 写真添付", "settings" => "設定", "import" => "インポート", "google-fit" => "Google Fit", _ => "認証管理" };
+    private string ModalEyebrow => modal switch { "exercise-add" or "exercise-edit" or "exercise-delete" or "exercise-detail" => "GOOGLE HEALTH", "map" => "MAP", "calendar" => "GOOGLE CALENDAR", "monthly" => "MONTHLY REPORT", "badges" => "ANIME ACHIEVEMENTS", "anime" => "WATCH LOG", "box" or "photo" => "ATTACHMENT", "settings" or "import" or "google-fit" => "SETTINGS", _ => "ACCOUNT" };
+    private string ModalTitle => modal switch { "exercise-detail" => "運動サマリー", "exercise-delete" => "運動記録を削除", "exercise-add" => "運動記録を追加", "exercise-edit" => "運動記録を編集", "map" => mapAddress, "calendar" => "カレンダーに登録", "monthly" => "月別実績", "badges" => "視聴済作品", "anime" => "アニメ視聴登録", "box" => "📎 Box ファイル添付", "photo" => "📷 写真添付", "settings" => "設定", "import" => "インポート", "google-fit" => "Google Fit", _ => "認証管理" };
     private string DateLabel => $"{selectedDate.Year}年{selectedDate.Month}月{selectedDate.Day}日（{Weekdays[((int)selectedDate.DayOfWeek+6)%7]}）";
     private (string Icon,string Text,string Temp) Weather => selectedDate.Day%3==0 ? ("☀️","晴れ","34° / 26°") : ("🌦️","くもり時々雨","31° / 25°");
     private string GetDayClass(CalendarDay d) { var c=new List<string>(); if(d.Other)c.Add("other"); if(d.Date==selectedDate)c.Add("selected"); if(d.Date==DateOnly.FromDateTime(DateTime.Today))c.Add("today"); if(d.Date.DayOfWeek==DayOfWeek.Saturday)c.Add("sat"); if(d.Date.DayOfWeek==DayOfWeek.Sunday)c.Add("sun"); return string.Join(' ',c); }
@@ -644,6 +649,19 @@
         calendarRegisterSaving = false;
         modal = "calendar";
     }
+    private void ShowMonthlyAchievements()
+    {
+        sidebarOpen = false;
+        modal = "monthly";
+    }
+
+    private async Task OpenWatchDateAsync(DateOnly date)
+    {
+        CloseModal();
+        activeTab = "anime";
+        await SelectDateAsync(date);
+    }
+
     private void ShowAnimeAchievements()
     {
         sidebarOpen = false;

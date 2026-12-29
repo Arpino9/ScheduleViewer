@@ -17,6 +17,14 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
+    public async Task<MonthlyAnimeReport> GetMonthlyAnimeAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+    {
+        var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
+        return await httpClient.GetFromJsonAsync<MonthlyAnimeReport>(
+            "api/anime/monthly" + query, AchievementJson, cancellationToken)
+            ?? throw new JsonException("月別実績がありません。");
+    }
+
     public async Task<AnimeAchievementReport> GetAnimeAchievementsAsync(CancellationToken cancellationToken = default)
         => await httpClient.GetFromJsonAsync<AnimeAchievementReport>(
             "api/anime/achievements", AchievementJson, cancellationToken)
