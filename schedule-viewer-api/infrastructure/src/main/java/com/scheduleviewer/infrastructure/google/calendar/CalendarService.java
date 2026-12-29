@@ -242,6 +242,10 @@ public class CalendarService {
         return initialized;
     }
 
+    public List<CalendarEventsEntity> findAllBooks() {
+        return calendarEvents.stream().filter(CalendarEventsEntity::isBook).toList();
+    }
+
     public List<CalendarEventsEntity> findAllAnime() {
         return calendarEvents.stream()
                 .filter(e -> e.isAllDay() && e.isProgram())
