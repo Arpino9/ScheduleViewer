@@ -12,6 +12,16 @@ namespace ScheduleViewer.Web.Services;
 /// <param name="httpClient">ScheduleViewer APIのベースアドレスが設定されたHTTPクライアント。</param>
 public sealed class ScheduleViewerApiClient(HttpClient httpClient)
 {
+    private static readonly JsonSerializerOptions AchievementJson = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
+
+    public async Task<AnimeAchievementReport> GetAnimeAchievementsAsync(CancellationToken cancellationToken = default)
+        => await httpClient.GetFromJsonAsync<AnimeAchievementReport>(
+            "api/anime/achievements", AchievementJson, cancellationToken)
+            ?? throw new JsonException("実績データがありません。");
+
     private static readonly Regex BookTypePattern = new("コミック|文庫|単行本|新書|大型本|電子書籍|ペーパーバック", RegexOptions.Compiled);
     private static readonly Regex NumberPattern = new("[^0-9]", RegexOptions.Compiled);
     private static readonly Regex BreakPattern = new("<br\\s*/?>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -224,6 +234,16 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
         using var response = await httpClient.PostAsync(
             "api/drive/expenditure/reload", null, cancellationToken);
         response.EnsureSuccessStatusCode();
+    }
+
+    public async Task ReloadAnimeThumbnailsAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var path in new[] { "thumbnail", "episode-thumbnail" })
+        {
+            using var response = await httpClient.PostAsync(
+                $"api/spreadsheet/{path}/reload", null, cancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
     }
 
     /// <summary>Steam実績画像のキャッシュを破棄し、次回取得時に実績情報を再読込させます。</summary>
