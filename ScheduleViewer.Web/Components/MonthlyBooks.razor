@@ -1,0 +1,35 @@
+<div class="monthly-summary" role="status">
+    <strong>@(Report.TotalBooks)冊</strong>
+    @if (Report.TotalBooks > 1) { <span>読了日の新しい順</span> }
+</div>
+<div class="monthly-list" @key="Report">
+    @if (Report.Books.Length == 0)
+    {
+        <p class="monthly-message">この月の読了記録はありません。</p>
+    }
+    @foreach (var book in Report.Books)
+    {
+        <button class="monthly-book" @onclick="() => OnReadDate.InvokeAsync(book.ReadDate)">
+            <span class="monthly-cover" aria-hidden="true">
+                @if (!string.IsNullOrWhiteSpace(book.ThumbnailUrl) && !failedImages.Contains(book.ThumbnailUrl))
+                {
+                    <img src="@book.ThumbnailUrl" alt="" loading="lazy" @onerror="() => failedImages.Add(book.ThumbnailUrl)" />
+                }
+                else { <span>BOOK</span> }
+            </span>
+            <span>
+                <strong>@book.Title</strong>
+                <span>@book.Author</span>
+                @if (!string.IsNullOrWhiteSpace(book.Author) && !string.IsNullOrWhiteSpace(book.Publisher)) { <text> ・ </text> }
+                <span>@book.Publisher</span>
+            </span>
+            <time datetime="@book.ReadDate.ToString("yyyy-MM-dd")">@book.ReadDate.ToString("M/d") ›</time>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MonthlyBookReport Report { get; set; } = default!;
+    [Parameter] public EventCallback<DateOnly> OnReadDate { get; set; }
+    private readonly HashSet<string> failedImages = [];
+}
