@@ -1,0 +1,13 @@
+<div class="anime-cover @Work.Rarity @(Work.UnlockDate is null ? "locked" : "")">
+    @if (!failed && !string.IsNullOrWhiteSpace(Work.TitleImageUrl))
+    {
+        <img src="@Work.TitleImageUrl" loading="lazy" alt="" @onerror="() => failed = true" />
+    }
+    else { <span aria-hidden="true">▶</span> }
+    @if (Work.UnlockDate is not null) { <small>★ @Work.Rarity</small> }
+</div>
+@code {
+    [Parameter, EditorRequired] public AnimeWork Work { get; set; } = default!;
+    private bool failed;
+    protected override void OnParametersSet() => failed = false;
+}

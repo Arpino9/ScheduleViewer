@@ -1,0 +1,102 @@
+@inject ScheduleViewerApiClient Api
+@implements IDisposable
+
+<div class="anime-report">
+    @if (error is not null)
+    {
+        <p role="alert">@error</p>
+        <button class="outline-button" @onclick="LoadAsync">再試行</button>
+    }
+    else if (report is null)
+    {
+        <p role="status">視聴履歴を集計しています…</p>
+    }
+    else if (selected is not null)
+    {
+        <AnimeBadgeDetail Work="selected" OnBack="() => selected = null" />
+    }
+    else
+    {
+        var summary = report.Summary;
+        <div class="anime-stats">
+            <div>完走作品数<strong>@summary.CompletedCount<small> 作品</small></strong></div>
+            <div>総視聴話数<strong>@summary.TotalWatchedEpisodes.ToString("N0")<small> 話</small></strong></div>
+            <div class="recent-anime">直近の解除
+                @foreach (var work in summary.RecentCompleted)
+                {
+                    <button @onclick="() => selected = work"><span>@work.Title</span><time>@work.UnlockDate?.ToString("yyyy/MM/dd")</time></button>
+                }
+                @if (summary.RecentCompleted.Length == 0) { <p>まだありません</p> }
+            </div>
+        </div>
+        <div class="anime-filters">
+            @foreach (var status in Statuses)
+            {
+                <button aria-pressed="@(filter == status ? "true" : "false")" @onclick="() => filter = status">
+                    @status <b>@summary.StatusCounts.GetValueOrDefault(status)</b>
+                </button>
+            }
+            <button aria-pressed="@(filter == Awards ? "true" : "false")" @onclick="() => filter = Awards">★ 特殊実績</button>
+        </div>
+        @if (filter == Awards)
+        {
+            @foreach (var group in report.Achievements.GroupBy(x => x.Name))
+            {
+                <h3>@group.Key</h3>
+                @foreach (var award in group)
+                {
+                    <div class="anime-award">
+                        <span>@(award.Unlocked ? "🏆" : "🔒")</span>
+                        <div><strong>@award.Detail</strong><br />@award.Description</div>
+                        <time>@(award.UnlockDate?.ToString("yyyy/MM/dd") ?? "未解除")</time>
+                    </div>
+                }
+            }
+        }
+        else
+        {
+            <AnimeBadgeGrid Works="report.Works.Where(x => x.Status == filter)" OnSelect="work => selected = work" />
+            @if (summary.StatusCounts.GetValueOrDefault("判定不能") > 0)
+            {
+                <details class="unknown-anime">
+                    <summary>判定不能（@summary.StatusCounts["判定不能"]）</summary>
+                    <p>シートに各話の登録がない作品です。</p>
+                    <AnimeBadgeGrid Works='report.Works.Where(x => x.Status == "判定不能")' OnSelect="work => selected = work" />
+                </details>
+            }
+        }
+    }
+</div>
+
+@code {
+    private static readonly string[] Statuses = ["見てる", "見たい", "見た", "一時中断", "視聴中止"];
+    private const string Awards = "特殊実績";
+    private readonly CancellationTokenSource lifetime = new();
+    private AnimeAchievementReport? report;
+    private AnimeWork? selected;
+    private string filter = "見た";
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try { report = await Api.GetAnimeAchievementsAsync(lifetime.Token); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+            error = "視聴履歴を取得できません。読み込み完了後に再試行するか、設定でカレンダーとスプレッドシートの認証を確認してください。";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            error = "実績を読み込めませんでした。時間をおいて再試行してください。";
+        }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

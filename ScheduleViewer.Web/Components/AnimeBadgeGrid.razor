@@ -1,0 +1,25 @@
+<div class="anime-grid">
+    @foreach (var work in Works)
+    {
+        <button @onclick="() => OnSelect.InvokeAsync(work)">
+            <AnimeBadgeImage Work="work" />
+            <strong>@work.Title</strong>
+            @if (work.UnlockDate is not null)
+            {
+                <time>@work.UnlockDate.Value.ToString("yyyy/MM/dd") 解除</time>
+            }
+            else if (work.RegisteredCount > 0)
+            {
+                <progress value="@work.WatchedCount" max="@work.RegisteredCount" aria-label="視聴進捗"></progress>
+                <span>@work.WatchedCount/@(work.RegisteredCount)話</span>
+            }
+            else { <span>@(work.WatchedCount)話 視聴</span> }
+        </button>
+    }
+</div>
+@if (!Works.Any()) { <p>該当する作品はありません。</p> }
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<AnimeWork> Works { get; set; } = [];
+    [Parameter] public EventCallback<AnimeWork> OnSelect { get; set; }
+}
