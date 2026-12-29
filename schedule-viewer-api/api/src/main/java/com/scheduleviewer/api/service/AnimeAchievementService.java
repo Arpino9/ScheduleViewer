@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -35,27 +36,30 @@ public class AnimeAchievementService {
                 .replaceAll("[\\s\\p{Z}_]+", "");
     }
 
-    private static void add(Map<String, Series> series, String name, LocalDate date) {
+    private static void add(Map<String, Series> series, String name, CalendarEventsEntity event) {
         if (name == null) return;
         var match = EPISODE.matcher(key(name));
         if (!match.matches()) return;
         String title = name.substring(0, name.lastIndexOf('第')).strip().replaceFirst("[_＿]+$", "").strip();
         var item = series.computeIfAbsent(match.group(1), k -> new Series(title));
         int number = Integer.parseInt(match.group(2));
-        if (date == null) item.registered.add(number);
-        else item.watch(number, date);
+        if (event == null) item.registered.add(number);
+        else item.watch(number, event);
     }
 
     private static class Series {
         final String title;
         final Set<Integer> registered = new TreeSet<>();
         final Map<Integer, LocalDate> firstViews = new HashMap<>();
+        final List<View> views = new ArrayList<>();
         LocalDate last;
         LocalDate replay;
 
         Series(String title) { this.title = title; }
 
-        void watch(int number, LocalDate date) {
+        void watch(int number, CalendarEventsEntity event) {
+            var date = event.getStartDate().toLocalDate();
+            views.add(new View(number, date, event.getDescription()));
             var previous = firstViews.get(number);
             if (previous != null) {
                 var second = Collections.max(List.of(previous, date));
@@ -65,13 +69,17 @@ public class AnimeAchievementService {
             if (last == null || date.isAfter(last)) last = date;
         }
 
+        LocalDate unlockDate() {
+            return !registered.isEmpty() && firstViews.keySet().containsAll(registered)
+                    ? registered.stream().map(firstViews::get).max(LocalDate::compareTo).orElseThrow() : null;
+        }
+
         Work result(LocalDate today, String image) {
             var missing = registered.stream().filter(n -> !firstViews.containsKey(n)).toList();
             int total = registered.size();
             int count = total == 0 ? firstViews.size() : total - missing.size();
             var first = firstViews.values().stream().min(LocalDate::compareTo).orElse(null);
-            var unlock = total > 0 && missing.isEmpty()
-                    ? registered.stream().map(firstViews::get).max(LocalDate::compareTo).orElseThrow() : null;
+            var unlock = unlockDate();
             String status = total == 0 ? "判定不能" : unlock != null ? "見た" : last == null ? "見たい"
                     : last.isBefore(today.minusYears(1)) ? "視聴中止"
                     : last.isBefore(today.minusMonths(3)) ? "一時中断" : "見てる";
@@ -81,13 +89,60 @@ public class AnimeAchievementService {
         }
     }
 
-    public Result calculate(Collection<String> episodes, Map<String, String> images,
-                            List<CalendarEventsEntity> events, LocalDate today) {
+    private record View(int number, LocalDate date, String description) {}
+    private record History(Map<String, Series> series, Map<String, String> covers) {}
+
+    private History history(Collection<String> episodes, Map<String, String> images, List<CalendarEventsEntity> events) {
         var series = new TreeMap<String, Series>();
         episodes.forEach(name -> add(series, name, null));
-        events.forEach(e -> add(series, e.getTitle(), e.getStartDate().toLocalDate()));
+        events.forEach(e -> add(series, e.getTitle(), e));
         var covers = new HashMap<String, String>();
         images.forEach((title, url) -> covers.put(key(title), url));
+        return new History(series, covers);
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Monthly(int year, int month, int totalEpisodes, int totalWorks, List<MonthlyWork> works) {}
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record MonthlyWork(String title, String titleImageUrl, List<Episode> episodes,
+                              int episodeCount, boolean completedInMonth) {}
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Episode(int number, String subtitle, @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate watchedDate) {}
+
+    private static final Pattern SUBTITLE = Pattern.compile("【サブタイトル】(.*?)(?=【[^】\\r\\n]+】|$)", Pattern.DOTALL);
+
+    private static String subtitle(String description) {
+        if (description == null) return "";
+        var match = SUBTITLE.matcher(description);
+        return match.find() ? match.group(1).strip() : "";
+    }
+
+    public Monthly monthly(Collection<String> episodes, Map<String, String> images,
+                           List<CalendarEventsEntity> events, YearMonth requested, LocalDate today) {
+        var history = history(episodes, images, events);
+        var month = requested != null ? requested : history.series.values().stream()
+                .map(s -> s.last).filter(Objects::nonNull).max(LocalDate::compareTo)
+                .map(YearMonth::from).orElse(YearMonth.from(today));
+        var works = new ArrayList<MonthlyWork>();
+        history.series.forEach((id, item) -> {
+            var rows = item.views.stream().filter(v -> month.equals(YearMonth.from(v.date)))
+                    .sorted(Comparator.comparing(View::date).thenComparingInt(View::number))
+                    .map(v -> new Episode(v.number, subtitle(v.description), v.date)).toList();
+            if (rows.isEmpty()) return;
+            var unlock = item.unlockDate();
+            works.add(new MonthlyWork(item.title, history.covers.get(id), rows, rows.size(),
+                    unlock != null && month.equals(YearMonth.from(unlock))));
+        });
+        works.sort(Comparator.comparingInt(MonthlyWork::episodeCount).reversed());
+        return new Monthly(month.getYear(), month.getMonthValue(),
+                works.stream().mapToInt(MonthlyWork::episodeCount).sum(), works.size(), works);
+    }
+
+    public Result calculate(Collection<String> episodes, Map<String, String> images,
+                            List<CalendarEventsEntity> events, LocalDate today) {
+        var history = history(episodes, images, events);
+        var series = history.series;
+        var covers = history.covers;
         var works = new ArrayList<Work>();
         var awards = new ArrayList<Achievement>();
         var counts = new LinkedHashMap<String, Integer>();

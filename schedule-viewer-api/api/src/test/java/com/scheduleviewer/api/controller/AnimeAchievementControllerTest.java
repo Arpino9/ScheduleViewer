@@ -25,6 +25,8 @@ class AnimeAchievementControllerTest {
     @Test void unauthenticatedRequestNeverReadsSheets() throws Exception {
         MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/anime/achievements"))
                 .andExpect(status().isServiceUnavailable());
+        MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/anime/monthly"))
+                .andExpect(status().isServiceUnavailable());
         verifyNoInteractions(sheets);
     }
 
@@ -40,6 +42,14 @@ class AnimeAchievementControllerTest {
         doReturn(List.of(List.of("番組", "作品", "cover"), List.of("ゲーム", "作品", "game")))
                 .when(sheets).readThumbnails();
         var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(get("/api/anime/monthly?year=2026&month=13")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/anime/monthly?month=12")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/anime/monthly")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_episodes").value(1))
+                .andExpect(jsonPath("$.works[0].completed_in_month").value(true))
+                .andExpect(jsonPath("$.works[0].episodes[0].watched_date").value("2026-12-25"));
+        mvc.perform(get("/api/anime/monthly?year=2026&month=11")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_works").value(0));
         mvc.perform(get("/api/anime/achievements")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.completed_count").value(1))
                 .andExpect(jsonPath("$.works[0].title_image_url").value("cover"))
