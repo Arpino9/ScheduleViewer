@@ -47,6 +47,7 @@ public class CalendarService {
     private final GoogleAuthService authService;
     private final AppProperties props;
 
+    private volatile boolean initialized;
     private volatile List<CalendarEventsEntity> calendarEvents = List.of();
     private final AtomicBoolean loading = new AtomicBoolean(false);
 
@@ -115,6 +116,7 @@ public class CalendarService {
                 mapEventInto(event, temp);
             }
             calendarEvents = temp;
+            initialized = true;
 
             log.info("カレンダー読み込み完了: {}件", calendarEvents.size());
         } finally {
@@ -233,6 +235,16 @@ public class CalendarService {
                     // 単日イベント (timed含む) はstart==date、複数日全日イベントは start<=date<end
                     return start.equals(date) || (!start.isAfter(date) && end.isAfter(date));
                 })
+                .toList();
+    }
+
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    public List<CalendarEventsEntity> findAllAnime() {
+        return calendarEvents.stream()
+                .filter(e -> e.isAllDay() && e.isProgram())
                 .toList();
     }
 

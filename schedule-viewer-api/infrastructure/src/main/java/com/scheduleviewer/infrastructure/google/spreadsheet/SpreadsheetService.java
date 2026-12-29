@@ -36,7 +36,8 @@ public class SpreadsheetService {
     private final GoogleAuthService authService;
 
     /** タイトル→サムネイルURLの遅延ロードキャッシュ */
-    private volatile Map<String, String> thumbnailCache = null;
+    private record Thumbnails(Map<String, String> all, Map<String, String> programs) {}
+    private volatile Thumbnails thumbnailCache;
 
     /** タイトル→概要の遅延ロードキャッシュ */
     private volatile Map<String, String> captionCache = null;
@@ -70,8 +71,14 @@ public class SpreadsheetService {
     }
 
     public List<List<Object>> read(String sheetId, String sheetRange) {
+        return read(sheetId, sheetRange, true);
+    }
+
+    private List<List<Object>> read(String sheetId, String sheetRange, boolean interactive) {
         try {
-            var credential = authService.authorize(SCOPES, "token_Sheets");
+            var credential = interactive ? authService.authorize(SCOPES, "token_Sheets")
+                    : authService.loadCredential(SCOPES, "token_Sheets");
+            if (credential == null) return Collections.emptyList();
             var service = new Sheets.Builder(
                     authService.newTransport(),
                     authService.getJsonFactory(),
@@ -102,9 +109,9 @@ public class SpreadsheetService {
         return read(TASK_SHEET_ID, "タスク一覧!A:B");
     }
 
-    /** サムネイル一覧を読み込む (B=タイトル, C=画像URL) */
+    /** サムネイル一覧を読み込む (A=ジャンル, B=タイトル, C=画像URL) */
     public List<List<Object>> readThumbnails() {
-        return read(THUMB_SHEET_ID, "サムネイル!B:C");
+        return read(THUMB_SHEET_ID, "サムネイル!A:C", false);
     }
 
     /**
@@ -112,25 +119,31 @@ public class SpreadsheetService {
      * @return 画像URL。見つからなければ null
      */
     public String findThumbnailByTitle(String title) {
-        if (thumbnailCache == null) {
-            synchronized (this) {
-                if (thumbnailCache == null) {
-                    Map<String, String> cache = new ConcurrentHashMap<>();
-                    for (var row : readThumbnails()) {
-                        if (row.size() >= 2 && row.get(0) != null && row.get(1) != null) {
-                            cache.put(row.get(0).toString().trim(), row.get(1).toString().trim());
-                        }
-                    }
-                    thumbnailCache = cache;
-                    log.info("サムネイルキャッシュ構築: {}件", cache.size());
-                }
-            }
+        return searchByTitle(thumbnails().all(), title);
+    }
+
+    public Map<String, String> animeTitleImages() {
+        return thumbnails().programs();
+    }
+
+    private synchronized Thumbnails thumbnails() {
+        if (thumbnailCache != null) return thumbnailCache;
+        var all = new HashMap<String, String>();
+        var programs = new HashMap<String, String>();
+        for (var row : readThumbnails()) {
+            if (row.size() < 3 || row.get(1) == null || row.get(2) == null) continue;
+            String name = row.get(1).toString().trim();
+            String url = row.get(2).toString().trim();
+            all.put(name, url);
+            if ("番組".equals(row.get(0))) programs.put(name, url);
         }
-        return searchByTitle(thumbnailCache, title);
+        var result = new Thumbnails(Map.copyOf(all), Map.copyOf(programs));
+        if (!all.isEmpty()) thumbnailCache = result;
+        return result;
     }
 
     /** サムネイルキャッシュを破棄して再読み込みさせる */
-    public void reloadThumbnails() {
+    public synchronized void reloadThumbnails() {
         thumbnailCache = null;
     }
 
@@ -194,7 +207,7 @@ public class SpreadsheetService {
 
     /** 各話サムネイルシートを読み込む (A=名称, B=URL) */
     public List<List<Object>> readEpisodeThumbnails() {
-        return read(THUMB_SHEET_ID, "'サムネイル(アニメ各話)'!A:B");
+        return read(THUMB_SHEET_ID, "'サムネイル(アニメ各話)'!A:B", false);
     }
 
     /**
@@ -202,30 +215,32 @@ public class SpreadsheetService {
      * @return 画像URL。見つからなければ null
      */
     public String findEpisodeThumbnailByTitle(String title) {
-        if (episodeThumbnailCache == null) {
-            synchronized (this) {
-                if (episodeThumbnailCache == null) {
-                    Map<String, String> cache = new ConcurrentHashMap<>();
-                    var rows = readEpisodeThumbnails();
-                    // 1行目はヘッダーなのでスキップ
-                    for (int i = 1; i < rows.size(); i++) {
-                        var row = rows.get(i);
-                        if (row.size() >= 2 && row.get(0) != null && row.get(1) != null) {
-                            String key = row.get(0).toString().trim();
-                            String url = row.get(1).toString().trim();
-                            if (!key.isEmpty() && !url.isEmpty()) cache.put(key, url);
-                        }
-                    }
-                    episodeThumbnailCache = cache;
-                    log.info("各話サムネイルキャッシュ構築: {}件", cache.size());
-                }
-            }
+        return searchByTitle(episodeThumbnails(), title);
+    }
+
+    public java.util.Set<String> episodeNames() {
+        return episodeThumbnails().keySet();
+    }
+
+    private synchronized Map<String, String> episodeThumbnails() {
+        if (episodeThumbnailCache != null) return episodeThumbnailCache;
+        var cache = new HashMap<String, String>();
+        var rows = readEpisodeThumbnails();
+        // URL未設定でも登録済みの話として集計する。
+        for (int i = 1; i < rows.size(); i++) {
+            var row = rows.get(i);
+            if (row.isEmpty() || row.get(0) == null) continue;
+            String key = row.get(0).toString().trim();
+            String url = row.size() > 1 && row.get(1) != null ? row.get(1).toString().trim() : "";
+            if (!key.isEmpty() && (!url.isEmpty() || !cache.containsKey(key))) cache.put(key, url);
         }
-        return searchByTitle(episodeThumbnailCache, title);
+        if (cache.isEmpty()) return Map.of();
+        episodeThumbnailCache = Map.copyOf(cache);
+        return episodeThumbnailCache;
     }
 
     /** 各話サムネイルキャッシュを破棄して再読み込みさせる */
-    public void reloadEpisodeThumbnails() {
+    public synchronized void reloadEpisodeThumbnails() {
         episodeThumbnailCache = null;
     }
 
