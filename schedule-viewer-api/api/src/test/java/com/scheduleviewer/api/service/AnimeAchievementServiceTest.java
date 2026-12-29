@@ -3,6 +3,7 @@ package com.scheduleviewer.api.service;
 import com.scheduleviewer.domain.entity.CalendarEventsEntity;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,6 +18,44 @@ class AnimeAchievementServiceTest {
 
     List<String> episodes(String title, int from, int to) {
         return IntStream.rangeClosed(from, to).mapToObj(n -> title + " 第" + n + "話").toList();
+    }
+
+    @Test void monthlyUsesAllProvidersAndFullHistoryForCompletion() {
+        var baka = episodes("バカとテストと召喚獣", 1, 13);
+        var ama = episodes("甘々と稲妻", 1, 12);
+        var rows = new ArrayList<>(baka);
+        rows.addAll(ama);
+        var history = new ArrayList<CalendarEventsEntity>();
+        for (var series : List.of(baka, ama))
+            series.stream().limit(11).forEach(name -> history.add(view(name, LocalDate.of(2026, 11, 30))));
+        history.add(view(baka.getLast(), today));
+        history.add(view(baka.get(11), today));
+        var day = today.minusDays(4).atStartOfDay();
+        history.add(new CalendarEventsEntity(ama.getLast(), day, day.plusDays(1),
+                "\n【サブタイトル】\r\n最終回\r\n\r\n【視聴先】\ndアニメストア"));
+        history.add(view("話数なし", today.plusMonths(2)));
+        var report = service.monthly(rows, Map.of("甘々と稲妻", "cover"), history, null, today.plusMonths(1));
+        assertEquals(12, report.month());
+        assertEquals(3, report.totalEpisodes());
+        assertEquals(2, report.totalWorks());
+        assertTrue(report.works().stream().allMatch(AnimeAchievementService.MonthlyWork::completedInMonth));
+        assertEquals(List.of(new AnimeAchievementService.Episode(12, "", today),
+                new AnimeAchievementService.Episode(13, "", today)), report.works().getFirst().episodes());
+        assertEquals("cover", report.works().getLast().titleImageUrl());
+        assertEquals(new AnimeAchievementService.Episode(12, "最終回", day.toLocalDate()),
+                report.works().getLast().episodes().getFirst());
+    }
+
+    @Test void monthlyIncludesBothBoundariesAndReplaysWithoutUnlockingAgain() {
+        var rows = episodes("作品", 1, 1);
+        var month = YearMonth.from(today);
+        var history = List.of(view(rows.getFirst(), month.atDay(1).minusDays(1)),
+                view(rows.getFirst(), month.atDay(1)), view(rows.getFirst(), month.atEndOfMonth()),
+                view(rows.getFirst(), month.atEndOfMonth().plusDays(1)));
+        var work = service.monthly(rows, Map.of(), history, month, today).works().getFirst();
+        assertEquals(2, work.episodeCount());
+        assertFalse(work.completedInMonth());
+        assertTrue(service.monthly(rows, Map.of(), history, month.plusMonths(2), today).works().isEmpty());
     }
 
     @Test void currentRegistrationAndFirstViewsDetermineUnlock() {
