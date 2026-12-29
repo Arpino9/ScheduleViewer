@@ -41,3 +41,13 @@
     .monthly-title h3 { width:100%; font-size:14px }
     .monthly-report .monthly-row { grid-column:1/-1; gap:6px; padding:8px 0 }
 }
+.monthly-panel:not([hidden]) { display:flex; flex-direction:column; min-height:0 }
+.monthly-report .monthly-book {
+    display:grid; width:100%; grid-template-columns:clamp(48px,12vw,72px) minmax(0,1fr) auto;
+    align-items:center; gap:12px; padding:12px; border-radius:12px; text-align:left; white-space:normal;
+    overflow-wrap:anywhere; color:#536981; font-size:13px; font-weight:400;
+}
+.monthly-book + .monthly-book { margin-top:10px }
+.monthly-book .monthly-cover { aspect-ratio:2/3; width:100%; font-size:11px }
+.monthly-book strong { display:block; margin-bottom:5px; color:#173b5d; font-size:16px }
+.monthly-book time { color:#165e99; white-space:nowrap }

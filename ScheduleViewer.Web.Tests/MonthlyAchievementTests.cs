@@ -9,11 +9,11 @@ namespace ScheduleViewer.Web.Tests;
 
 public sealed class MonthlyAchievementTests
 {
-    private sealed class Handler(string query, string json) : HttpMessageHandler
+    private sealed class Handler(string query, string json, string path = "anime/monthly") : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Assert.Equal("/api/anime/monthly" + query, request.RequestUri!.PathAndQuery);
+            Assert.Equal("/api/" + path + query, request.RequestUri!.PathAndQuery);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
         }
     }
@@ -36,14 +36,17 @@ public sealed class MonthlyAchievementTests
         Assert.Equal(new DateOnly(2026, 12, 29), work.Episodes[1].WatchedDate);
     }
 
-    private static async Task<string> RenderAsync(string json)
+    private static async Task<string> RenderAsync(string json, bool books = false)
     {
-        using var http = new HttpClient(new Handler("", json)) { BaseAddress = new Uri("https://example.org") };
+        using var http = new HttpClient(new Handler("", json, books ? "books/monthly" : "anime/monthly")) { BaseAddress = new Uri("https://example.org") };
         using var services = new ServiceCollection().AddLogging().AddSingleton(new ScheduleViewerApiClient(http)).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var result = await renderer.RenderComponentAsync<MonthlyAchievements>();
+            var result = books
+                ? await renderer.RenderComponentAsync<MonthlyPanel>(Microsoft.AspNetCore.Components.ParameterView.FromDictionary(
+                    new Dictionary<string, object?> { [nameof(MonthlyPanel.Books)] = true }))
+                : await renderer.RenderComponentAsync<MonthlyAchievements>();
             return WebUtility.HtmlDecode(result.ToHtmlString());
         });
     }
@@ -63,5 +66,58 @@ public sealed class MonthlyAchievementTests
         var html = await RenderAsync("""{"year":2026,"month":1,"total_episodes":0,"total_works":0,"works":[]}""");
         Assert.Contains("この月の視聴記録はありません", html);
         Assert.Contains("0話 · 0作品", html);
+    }
+
+    private const string Readings = """
+        {"year":2026,"month":11,"total_books":2,"books":[
+          {"title":"記録の本","thumbnail_url":"book.jpg","author":"作家","publisher":"出版社",
+           "read_date":"2026-11-30","isbn10":"123456789X","isbn13":"9781234567897"},
+          {"title":"表紙なし","thumbnail_url":"","author":null,"publisher":"","read_date":"2026-11-01"}]}
+        """;
+
+    [Fact]
+    public async Task BookContractUsesRequestedMonth()
+    {
+        using var http = new HttpClient(new Handler("?year=2026&month=11", Readings, "books/monthly"))
+            { BaseAddress = new Uri("https://example.org") };
+        var report = await new ScheduleViewerApiClient(http).GetMonthlyBooksAsync(new DateOnly(2026, 11, 1));
+        Assert.Equal(2, report.TotalBooks);
+        Assert.Equal(new DateOnly(2026, 11, 30), report.Books[0].ReadDate);
+        Assert.Equal("123456789X", report.Books[0].Isbn10);
+        Assert.Equal("9781234567897", report.Books[0].Isbn13);
+    }
+
+    [Fact]
+    public async Task BooksRenderRecordedMetadataAndFallback()
+    {
+        var html = await RenderAsync(Readings, true);
+        foreach (var label in new[] { "2026-11", "前月", "次月", "2冊", "記録の本", "book.jpg", "作家",
+            "出版社", "11/30", "表紙なし", "BOOK", "11/1" })
+            Assert.Contains(label, html);
+    }
+
+    [Fact]
+    public async Task EmptyBookMonthRendersWithoutError()
+    {
+        var html = await RenderAsync("""{"year":2026,"month":1,"total_books":0,"books":[]}""", true);
+        Assert.Contains("この月の読了記録はありません", html);
+        Assert.Contains("0冊", html);
+    }
+
+    [Fact]
+    public async Task DailyRecordPreservesIsbnAndCoverForSelectedDate()
+    {
+        const string json = """
+            [{"title":"記録の本","readDate":"2026-11-30","author":"作家","publisher":"出版社",
+              "releasedDate":"","type":"文庫","isbn10":"123456789X","isbn13":"","caption":"紹介",
+              "thumbnail":"book.jpg","rating":"4"}]
+            """;
+        using var http = new HttpClient(new Handler("?date=2026-11-30", json, "books/records"))
+            { BaseAddress = new Uri("https://example.org") };
+        var day = new DateOnly(2026, 11, 30);
+        var book = Assert.Single(await new ScheduleViewerApiClient(http).GetBooksAsync(day));
+        Assert.Equal(day, book.ReadDate);
+        Assert.Equal("book.jpg", book.Thumbnail);
+        Assert.Equal("123456789X", book.Isbn10);
     }
 }

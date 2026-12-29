@@ -17,6 +17,14 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
+    public async Task<MonthlyBookReport> GetMonthlyBooksAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+    {
+        var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
+        return await httpClient.GetFromJsonAsync<MonthlyBookReport>(
+            "api/books/monthly" + query, AchievementJson, cancellationToken)
+            ?? throw new JsonException("月別実績がありません。");
+    }
+
     public async Task<MonthlyAnimeReport> GetMonthlyAnimeAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
     {
         var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
@@ -30,7 +38,6 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
             "api/anime/achievements", AchievementJson, cancellationToken)
             ?? throw new JsonException("実績データがありません。");
 
-    private static readonly Regex BookTypePattern = new("コミック|文庫|単行本|新書|大型本|電子書籍|ペーパーバック", RegexOptions.Compiled);
     private static readonly Regex NumberPattern = new("[^0-9]", RegexOptions.Compiled);
     private static readonly Regex BreakPattern = new("<br\\s*/?>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex UrlPattern = new("https?://[^\\s<>\\\"']+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -548,30 +555,8 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
     /// <param name="cancellationToken">要求を取り消すためのトークン。</param>
     /// <returns>説明文を項目別に解析した書籍情報。</returns>
     public async Task<IReadOnlyList<BookRecord>> GetBooksAsync(DateOnly date, CancellationToken cancellationToken = default)
-    {
-        var events = await GetCalendarEventsAsync(date, cancellationToken);
-        var books = events.Where(x => x.IsBook || x.Description.Contains("【出版社】", StringComparison.Ordinal)).ToList();
-        var results = new List<BookRecord>(books.Count);
-
-        foreach (var item in books)
-        {
-            var fields = ParseBookDescription(item.Description);
-            results.Add(new BookRecord(
-                CleanTitle(item.Title),
-                date,
-                Value(fields, "著者"),
-                Value(fields, "出版社"),
-                Value(fields, "発売日"),
-                Value(fields, "本の種類"),
-                Value(fields, "ISBN-10"),
-                Value(fields, "ISBN-13"),
-                Value(fields, "本の概要"),
-                Value(fields, "サムネイル"),
-                Value(fields, "本の評価")));
-        }
-
-        return results;
-    }
+        => await httpClient.GetFromJsonAsync<BookRecord[]>(
+            $"api/books/records?date={date:yyyy-MM-dd}", cancellationToken) ?? [];
 
     /// <summary>指定日のアニメ視聴イベントを取得し、作品情報とサムネイルを付加します。</summary>
     /// <param name="date">取得対象の日付。</param>
@@ -623,35 +608,6 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
         }
 
         return results;
-    }
-
-    /// <summary>書籍イベントの説明文を解析し、書誌情報を項目名と値の組へ変換します。</summary>
-    /// <param name="description">解析対象の説明文。</param>
-    /// <returns>説明文から抽出した書誌情報。</returns>
-    internal static Dictionary<string, string> ParseBookDescription(string description)
-    {
-        var result = ParseSections(description);
-        var lines = NormalizeLines(description);
-
-        foreach (var line in lines)
-        {
-            var separator = line.IndexOf(" : ", StringComparison.Ordinal);
-            if (separator < 0) continue;
-            var key = line[..separator].Trim();
-            var value = line[(separator + 3)..].Trim();
-
-            if (key is "発売日" or "ISBN-10" or "ISBN-13") result[key] = value;
-            else if (BookTypePattern.IsMatch(key)) result["本の種類"] = key;
-        }
-
-        var captionIndex = Array.FindIndex(lines, x => x.StartsWith("【本の概要】", StringComparison.Ordinal));
-        var ratingIndex = Array.FindIndex(lines, x => x.StartsWith("【本の評価】", StringComparison.Ordinal));
-        if (captionIndex >= 0 && ratingIndex > captionIndex)
-        {
-            result["本の概要"] = string.Join('\n', lines[(captionIndex + 1)..ratingIndex]).Trim();
-        }
-
-        return result;
     }
 
     /// <summary>「【項目名】」で始まる説明文のセクションを解析します。</summary>

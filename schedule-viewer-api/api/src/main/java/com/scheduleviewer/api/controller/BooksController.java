@@ -1,23 +1,43 @@
 package com.scheduleviewer.api.controller;
 
+import com.scheduleviewer.api.service.BookRecordService;
 import com.scheduleviewer.domain.entity.BookEntity;
+import com.scheduleviewer.domain.entity.CalendarEventsEntity;
+import com.scheduleviewer.infrastructure.google.GoogleAuthService;
 import com.scheduleviewer.infrastructure.google.books.BooksService;
+import com.scheduleviewer.infrastructure.google.calendar.CalendarService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
 
 /**
- * Google Books API コントローラー
+ * 読書記録と Google Books 検索
  */
 @RestController
 @RequestMapping("/api/books")
-public class BooksController {
+public record BooksController(BooksService booksService, CalendarService calendar,
+                              GoogleAuthService auth, BookRecordService records) {
+    @GetMapping("/records")
+    public List<BookEntity> daily(@RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return calendar.findByDate(date).stream().filter(CalendarEventsEntity::isBook)
+                .map(records::parse).toList();
+    }
 
-    private final BooksService booksService;
-
-    public BooksController(BooksService booksService) {
-        this.booksService = booksService;
+    @GetMapping("/monthly")
+    public BookRecordService.Monthly monthly(@RequestParam(value = "year", required = false) Integer year,
+                                             @RequestParam(value = "month", required = false) Integer month) {
+        if ((year == null) != (month == null) || year != null && (year < 1 || year > 9999 || month < 1 || month > 12))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if (!auth.hasToken("token_Calendar") || !calendar.isInitialized())
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        return records.monthly(calendar.findAllBooks(), year == null ? null : YearMonth.of(year, month),
+                LocalDate.now(ZoneId.of("Asia/Tokyo")));
     }
 
     /**

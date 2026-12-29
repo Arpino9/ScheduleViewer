@@ -354,7 +354,7 @@
         }
         else if (modal == "monthly")
         {
-            <MonthlyAchievements OnWatchDate="OpenWatchDateAsync" />
+            <MonthlyAchievements OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")' />
         }
         else if (modal == "map" && selectedMapLocation is not null)
         {
@@ -655,10 +655,10 @@
         modal = "monthly";
     }
 
-    private async Task OpenWatchDateAsync(DateOnly date)
+    private async Task OpenMediaDateAsync(DateOnly date, string tab)
     {
         CloseModal();
-        activeTab = "anime";
+        activeTab = tab;
         await SelectDateAsync(date);
     }
 
