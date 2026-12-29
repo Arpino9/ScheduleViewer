@@ -1,0 +1,122 @@
+@using System.Globalization
+@inject ScheduleViewerApiClient Api
+@implements IDisposable
+
+<div class="monthly-report">
+    <div class="monthly-tabs" role="group" aria-label="実績の種類">
+        @foreach (var tab in new[] { "アニメ", "本", "Steam" })
+        {
+            <button aria-pressed="@(view == tab ? "true" : "false")" @onclick="() => view = tab">@tab</button>
+        }
+    </div>
+    @if (view != "アニメ")
+    {
+        <p class="monthly-message">@view の月別実績は準備中です。</p>
+    }
+    else
+    {
+        @if (month is { } current)
+        {
+            <div class="monthly-controls">
+                <button aria-label="前月" disabled="@(loading || current == DateOnly.MinValue)" @onclick="() => LoadAsync(current.AddMonths(-1))">‹</button>
+                <input type="month" aria-label="表示年月" min="0001-01" max="9999-12" disabled="@loading"
+                       value="@current.ToString("yyyy-MM", CultureInfo.InvariantCulture)" @onchange="ChangeMonthAsync" />
+                <button aria-label="次月" disabled="@(loading || current == new DateOnly(9999, 12, 1))" @onclick="() => LoadAsync(current.AddMonths(1))">›</button>
+            </div>
+        }
+        @if (loading)
+        {
+            <p class="monthly-message" role="status">視聴記録を読み込んでいます…</p>
+        }
+        else if (error != null)
+        {
+            <div class="monthly-message" role="alert">@error <button @onclick="() => LoadAsync(month)">再試行</button></div>
+        }
+        else if (report != null)
+        {
+            <div class="monthly-summary" role="status">
+                <strong>@(report.TotalEpisodes)話 · @(report.TotalWorks)作品</strong>
+                @if (report.TotalWorks > 1) { <span>視聴話数の多い順</span> }
+            </div>
+            <div class="monthly-list" @key="report">
+                @if (report.Works.Length == 0)
+                {
+                    <p class="monthly-message">この月の視聴記録はありません。</p>
+                }
+                @foreach (var work in report.Works)
+                {
+                    <article>
+                        <div class="monthly-cover" aria-hidden="true">
+                            @if (!string.IsNullOrWhiteSpace(work.TitleImageUrl) && !failedImages.Contains(work.TitleImageUrl))
+                            {
+                                <img src="@work.TitleImageUrl" loading="lazy" alt="" @onerror="() => failedImages.Add(work.TitleImageUrl)" />
+                            }
+                            else { <span>▶</span> }
+                        </div>
+                        <div>
+                            <div class="monthly-title">
+                                <h3>@work.Title</h3>
+                                @if (work.CompletedInMonth) { <strong>✓ 完走</strong> }
+                                <span>@(work.EpisodeCount)話</span>
+                            </div>
+                            @foreach (var episode in work.Episodes)
+                            {
+                                <button class="monthly-row" @onclick="() => OnWatchDate.InvokeAsync(episode.WatchedDate)">
+                                    <b>第@(episode.Number)話</b>
+                                    <span>@episode.Subtitle</span>
+                                    <time datetime="@episode.WatchedDate.ToString("yyyy-MM-dd")">@episode.WatchedDate.ToString("M/d") ›</time>
+                                </button>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<DateOnly> OnWatchDate { get; set; }
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly HashSet<string> failedImages = [];
+    private string view = "アニメ";
+    private DateOnly? month;
+    private MonthlyAnimeReport? report;
+    private string? error;
+    private bool loading;
+
+    protected override Task OnInitializedAsync() => LoadAsync(null);
+
+    private Task ChangeMonthAsync(ChangeEventArgs args) =>
+        DateOnly.TryParseExact($"{args.Value}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? LoadAsync(date) : Task.CompletedTask;
+
+    private async Task LoadAsync(DateOnly? requested)
+    {
+        if (loading) return;
+        loading = true;
+        error = null;
+        month = requested;
+        try
+        {
+            report = await Api.GetMonthlyAnimeAsync(requested, lifetime.Token);
+            month = new DateOnly(report.Year, report.Month, 1);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
+        {
+            error = "読み込み完了後に再試行するか、カレンダーとスプレッドシートの認証を確認してください。";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            error = "月別実績を読み込めませんでした。";
+        }
+        finally { loading = false; }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}
