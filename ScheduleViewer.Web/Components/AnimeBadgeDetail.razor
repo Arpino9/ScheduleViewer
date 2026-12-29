@@ -1,0 +1,21 @@
+<button class="outline-button" @onclick="OnBack">← 一覧に戻る</button>
+<div class="anime-detail">
+    <AnimeBadgeImage Work="Work" />
+    <div>
+        <small>@Work.Status</small>
+        <h3>@Work.Title</h3>
+        <p>視聴期間　@(Work.FirstWatched?.ToString("yyyy/MM/dd") ?? "未視聴") @if (Work.LastWatched is { } last) { <span>〜 @last.ToString("yyyy/MM/dd")</span> }</p>
+        @if (Work.UnlockDate is { } date) { <p>解除日　@date.ToString("yyyy/MM/dd")</p> }
+        <p>進捗　@Work.WatchedCount/@(Work.RegisteredCount == 0 ? "?" : Work.RegisteredCount.ToString())話</p>
+        @if (Work.MissingEpisodes.Length > 0)
+        {
+            <p>未視聴　@string.Join("、", Work.MissingEpisodes.Select(n => $"第{n}話"))</p>
+        }
+        <a href="@PixivDictionary.GetArticleUrl(Work.Title)" target="_blank" rel="noopener">ピクシブ百科事典 ↗</a>
+        <a href="@NiconicoDictionary.GetArticleUrl(Work.Title)" target="_blank" rel="noopener">ニコニコ大百科 ↗</a>
+    </div>
+</div>
+@code {
+    [Parameter, EditorRequired] public AnimeWork Work { get; set; } = default!;
+    [Parameter] public EventCallback OnBack { get; set; }
+}
