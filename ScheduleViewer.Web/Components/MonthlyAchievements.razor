@@ -11,18 +11,22 @@
     @if (booksOpened)
     {
         <div class="monthly-panel" hidden="@(view != "本")">
-            <MonthlyPanel Books="true" OnDate="OnReadDate" />
+            <MonthlyPanel Category="MonthlyPanel.Kind.Books" OnDate="OnReadDate" />
         </div>
     }
-    @if (view == "Steam")
+    @if (steamOpened)
     {
-        <p class="monthly-message">Steam の月別実績は準備中です。</p>
+        <div class="monthly-panel" hidden="@(view != "Steam")">
+            <MonthlyPanel Category="MonthlyPanel.Kind.Steam" OnDate="OnUnlockDate" />
+        </div>
     }
 </div>
 
 @code {
     [Parameter] public EventCallback<DateOnly> OnWatchDate { get; set; }
     [Parameter] public EventCallback<DateOnly> OnReadDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> OnUnlockDate { get; set; }
+    private bool steamOpened;
     private string view = "アニメ";
     private bool booksOpened;
 
@@ -30,5 +34,6 @@
     {
         view = tab;
         if (tab == "本") booksOpened = true;
+        if (tab == "Steam") steamOpened = true;
     }
 }

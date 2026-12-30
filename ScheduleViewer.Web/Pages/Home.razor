@@ -354,7 +354,8 @@
         }
         else if (modal == "monthly")
         {
-            <MonthlyAchievements OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")' />
+            <MonthlyAchievements OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")'
+                                 OnUnlockDate='date => OpenMediaDateAsync(date, "schedule")' />
         }
         else if (modal == "map" && selectedMapLocation is not null)
         {
