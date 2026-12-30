@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -246,7 +247,7 @@ public class SpreadsheetService {
 
     /** 実績シートを読み込む (A=ゲームタイトル, B=実績名, C=画像URL) */
     public List<List<Object>> readAchievements() {
-        return read(THUMB_SHEET_ID, "実績!A:C");
+        return read(THUMB_SHEET_ID, "実績!A:C", false);
     }
 
     /**
@@ -255,23 +256,27 @@ public class SpreadsheetService {
      * 括弧を除去してから部分一致させる。
      */
     public String findAchievementImage(String eventTitle, String eventDescription) {
-        if (achievementCache == null) {
+        return findAchievement(eventTitle, eventDescription).map(Achievement::imageUrl).orElse(null);
+    }
+
+    public Optional<Achievement> findAchievement(String eventTitle, String eventDescription) {
+        if (eventDescription == null || eventDescription.isBlank()) return Optional.empty();
+        var rows = achievementCache;
+        if (rows == null) {
             synchronized (this) {
-                if (achievementCache == null) {
-                    achievementCache = loadAchievementCache();
-                }
+                rows = achievementCache;
+                if (rows == null) achievementCache = rows = loadAchievementCache();
             }
         }
-
-        return achievementCache.stream()
-                .filter(row -> achievementMatches(
-                        eventTitle,
-                        eventDescription,
-                        row.gameTitle(),
-                        row.achievementName()))
-                .map(AchievementRow::imageUrl)
-                .findFirst()
-                .orElse(null);
+        String title = normalizeAchievementText(eventTitle);
+        String description = normalizeAchievementText(eventDescription);
+        for (var row : rows) {
+            if (row.matches(title, description)) return Optional.of(row.value());
+            // 件名が欠落した場合は、先頭に明記されたゲーム名だけを表示する。
+            if (title.isEmpty() && eventDescription.stripLeading().startsWith("【" + row.value().gameTitle() + "】"))
+                return Optional.of(new Achievement(row.value().gameTitle(), null, null));
+        }
+        return Optional.empty();
     }
 
     private List<AchievementRow> loadAchievementCache() {
@@ -281,15 +286,15 @@ public class SpreadsheetService {
         List<AchievementRow> cache = new ArrayList<>();
         for (int i = 1; i < rows.size(); i++) {
             var row = rows.get(i);
-            if (row.size() < 3 || row.get(0) == null || row.get(1) == null || row.get(2) == null) {
+            if (row.size() < 2 || row.get(0) == null || row.get(1) == null) {
                 continue;
             }
 
             String gameTitle = row.get(0).toString().trim();
             String achievementName = row.get(1).toString().trim();
-            String imageUrl = row.get(2).toString().trim();
-            if (!gameTitle.isEmpty() && !achievementName.isEmpty() && !imageUrl.isEmpty()) {
-                cache.add(new AchievementRow(gameTitle, achievementName, imageUrl));
+            String imageUrl = row.size() > 2 && row.get(2) != null ? row.get(2).toString().trim() : "";
+            if (!gameTitle.isEmpty() && !achievementName.isEmpty()) {
+                cache.add(new AchievementRow(new Achievement(gameTitle, achievementName, imageUrl.isEmpty() ? null : imageUrl)));
             }
         }
         log.info("Steam実績画像キャッシュ構築: {}件", cache.size());
@@ -306,15 +311,8 @@ public class SpreadsheetService {
             String eventDescription,
             String gameTitle,
             String achievementName) {
-        String normalizedEventTitle = normalizeAchievementText(eventTitle);
-        String normalizedDescription = normalizeAchievementText(eventDescription);
-        String normalizedGameTitle = normalizeAchievementText(gameTitle);
-        String normalizedAchievementName = normalizeAchievementText(achievementName);
-
-        return !normalizedGameTitle.isEmpty()
-                && !normalizedAchievementName.isEmpty()
-                && normalizedDescription.contains(normalizedGameTitle)
-                && normalizedEventTitle.contains(normalizedAchievementName);
+        return new AchievementRow(new Achievement(gameTitle, achievementName, null))
+                .matches(normalizeAchievementText(eventTitle), normalizeAchievementText(eventDescription));
     }
 
     private static String normalizeAchievementText(String value) {
@@ -327,7 +325,18 @@ public class SpreadsheetService {
                 .toLowerCase(Locale.ROOT);
     }
 
-    private record AchievementRow(String gameTitle, String achievementName, String imageUrl) {}
+    public record Achievement(String gameTitle, String achievementName, String imageUrl) {}
+
+    // 月別集計でイベントごとにシート全件を再正規化しない。
+    private record AchievementRow(Achievement value, String game, String name) {
+        AchievementRow(Achievement value) {
+            this(value, normalizeAchievementText(value.gameTitle()), normalizeAchievementText(value.achievementName()));
+        }
+
+        boolean matches(String title, String description) {
+            return !game.isEmpty() && !name.isEmpty() && title.contains(name) && description.contains(game);
+        }
+    }
 
     /**
      * 「登録(番組)」シートに1行追加する。
