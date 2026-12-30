@@ -130,6 +130,37 @@ public sealed class MonthlyAchievementTests
     }
 
     [Fact]
+    public async Task DecemberKeepsAllMonthlyGoalsVisibleAlongsideNewUnlocks()
+    {
+        var html = await RenderAsync("""
+            {"year":2026,"month":12,"visits":4,"days":[],"badges":[
+              {"title":"月間ジム","unit":"回","target":4,"progress":4,"unlocked_on":"2026-12-29"},
+              {"title":"月間ジム","unit":"回","target":8,"progress":4},
+              {"title":"月間ジム","unit":"回","target":12,"progress":4},
+              {"title":"運動消費","unit":"kcal","target":1000,"progress":1000,"unlocked_on":"2026-12-30"},
+              {"title":"ジム累計","unit":"回","target":10,"progress":10,"unlocked_on":"2026-12-28"}]}
+            """, MonthlyPanel.Kind.Exercise);
+        foreach (var label in new[] { "月間の運動バッジ", "2026/12/29 解除", "あと4回", "あと8回", "すべて見る", "ジム 4回" })
+            Assert.Contains(label, html);
+        Assert.DoesNotContain("その他は全期間", html);
+    }
+
+    [Fact]
+    public async Task AnnualShowsYearlyProgressAndUnlocks()
+    {
+        var html = await RenderPeriodAsync<AnnualPanel>("exercise/annual?year=2026", """
+            {"year":2026,"month":0,"visits":30,"days":[],"badges":[
+              {"title":"年間ジム","unit":"回","target":25,"progress":25,"unlocked_on":"2026-11-30"},
+              {"title":"年間ジム","unit":"回","target":50,"progress":30},
+              {"title":"年間ジム","unit":"回","target":100,"progress":30},
+              {"title":"2026年12月 月間ジム","unit":"回","target":4,"progress":4,"unlocked_on":"2026-12-29"}]}
+            """, new() { ["Year"] = 2026, ["Category"] = "運動" });
+        foreach (var label in new[] { "年間の運動バッジ", "年間ジム", "2026/11/30 解除", "あと20回", "あと70回", "2026年12月 月間ジム" })
+            Assert.Contains(label, html);
+        Assert.Equal(2, html.Split("<progress").Length - 1);
+    }
+
+    [Fact]
     public async Task EmptyExerciseMonth()
     {
         var html = await RenderAsync("""{"year":2026,"month":1,"days":[],"badges":[]}""", MonthlyPanel.Kind.Exercise);
