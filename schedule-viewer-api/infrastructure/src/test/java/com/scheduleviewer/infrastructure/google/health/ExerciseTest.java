@@ -59,6 +59,32 @@ class ExerciseTest {
         assertNull(GoogleHealthApiService.parseExercises(missing, date).getFirst().caloriesKcal());
     }
 
+    @SuppressWarnings("unchecked")
+    @Test void historyCrossesEmptyWindowsAndChecksCredentialsBeforeCacheHits() throws Exception {
+        var auth = mock(GoogleHealthAuthService.class);
+        var credential = mock(Credential.class);
+        when(credential.getAccessToken()).thenReturn("test");
+        when(auth.getCredential()).thenReturn(credential);
+        var http = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{}", "{}", "{\"dataPoints\":[{}]}",
+                """
+                {"rollupDataPoints":[{"civilStartTime":{"date":{"year":2026,"month":4,"day":11}},
+                 "steps":{"countSum":"456"}}],"nextPageToken":"next"}
+                """, "{}", "{}", "{}", "{}", "{}");
+        when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        var service = new GoogleHealthApiService(auth, http);
+        var history = service.getExerciseHistory();
+        assertEquals(456L, history.steps().get(date));
+        assertSame(history, service.getExerciseHistory());
+        when(auth.getCredential()).thenReturn(null);
+        assertEquals(401, assertThrows(GoogleHealthApiService.HealthAccessException.class,
+                service::getExerciseHistory).getStatus());
+        verify(http, times(9)).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+        verify(auth, never()).initialize();
+    }
+
     @Test void emptyAndInvalidDataAreDifferent() throws Exception {
         assertTrue(GoogleHealthApiService.parseExercises(mapper.readTree("{}"), date).isEmpty());
         assertTrue(GoogleHealthApiService.parseExercises(mapper.readTree("{\"dataPoints\":[]}"), date).isEmpty());

@@ -355,7 +355,8 @@
         else if (modal == "monthly")
         {
             <MonthlyAchievements OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")'
-                                 OnUnlockDate='date => OpenMediaDateAsync(date, "schedule")' />
+                                 OnUnlockDate='date => OpenMediaDateAsync(date, "schedule")'
+                                 OnExerciseDate='date => OpenMediaDateAsync(date, "health")' />
         }
         else if (modal == "map" && selectedMapLocation is not null)
         {

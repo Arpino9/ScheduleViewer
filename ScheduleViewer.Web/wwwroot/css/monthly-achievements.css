@@ -55,3 +55,24 @@
 .monthly-report .monthly-steam { grid-template-columns:48px minmax(0,1fr) auto }
 .monthly-steam img { display:block; width:48px; height:48px; object-fit:contain; border-radius:6px }
 .monthly-steam strong:only-child { margin-bottom:0 }
+
+.exercise-heading, .exercise-totals { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; color:#154573 }
+.exercise-heading button { padding:0 12px; font-size:13px }
+.exercise-badges { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:10px 0 }
+.exercise-badges > div { display:grid; align-content:center; gap:5px; padding:10px; border-radius:10px; overflow-wrap:anywhere; font-size:13px }
+.exercise-badges .earned { background:#daf5ed; color:#086653; border:1px solid #9edaca }
+.exercise-badges .locked { background:#edf0f4; color:#505f70; border:1px solid #dbe1ea }
+.exercise-badges strong { font-size:17px }
+.exercise-badges progress { width:100%; height:8px; accent-color:#4477a8 }
+.exercise-month section > small { color:#536981 }
+.exercise-totals { margin:18px 0 10px; padding:12px; background:#e6f1fc; border-radius:10px }
+.monthly-report .exercise-day { display:grid; width:100%; grid-template-columns:3.2em minmax(0,1fr) auto;
+    align-items:center; gap:10px; margin-bottom:8px; padding:12px; text-align:left; white-space:normal;
+    overflow-wrap:anywhere; color:#536981; font-weight:400; line-height:1.6 }
+.exercise-day span > * { display:block }
+.exercise-day time, .exercise-day b { color:#154573; font-weight:700 }
+@media (max-width:600px) {
+    .exercise-badges { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .monthly-tabs button { padding-inline:2px; min-width:0; font-size:13px }
+    .exercise-totals { display:grid; grid-template-columns:1fr 1fr }
+}

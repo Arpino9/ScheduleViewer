@@ -55,12 +55,16 @@ public class GoogleHealthApiService {
 
     /** Sessions are attributed to their start date in Asia/Tokyo, including overnight sessions. */
     public List<ExerciseEntity> getExercises(LocalDate date) throws Exception {
+        return readExercises(date);
+    }
+
+    private List<ExerciseEntity> readExercises(LocalDate date) throws Exception {
         // Exercise supports civil start filters. Broaden for recording offsets, then
         // filter physical timestamps in Tokyo; civil time alone is not a Tokyo date.
-        String filter = "exercise.interval.civil_start_time >= \"" + date.minusDays(2)
+        String filter = date == null ? "" : "exercise.interval.civil_start_time >= \"" + date.minusDays(2)
                 + "T00:00:00\" AND exercise.interval.civil_start_time < \"" + date.plusDays(2) + "T00:00:00\"";
         String base = BASE + "/dataTypes/exercise/dataPoints?pageSize=25&dataSourceFamily="
-                + encode(ALL_SOURCES) + "&filter=" + encode(filter);
+                + encode(ALL_SOURCES) + (filter.isEmpty() ? "" : "&filter=" + encode(filter));
         var result = new java.util.ArrayList<ExerciseEntity>();
         var tokens = new java.util.HashSet<String>();
         String token = "";
@@ -88,7 +92,7 @@ public class GoogleHealthApiService {
                 var start = OffsetDateTime.parse(interval.path("startTime").asText()).atZoneSameInstant(ZoneId.of("Asia/Tokyo"));
                 var end = OffsetDateTime.parse(interval.path("endTime").asText()).atZoneSameInstant(ZoneId.of("Asia/Tokyo"));
                 if (end.isBefore(start)) throw new IllegalArgumentException();
-                if (!start.toLocalDate().equals(date)) continue;
+                if (date != null && !start.toLocalDate().equals(date)) continue;
                 String active = exercise.path("activeDuration").asText("");
                 Duration duration = active.isEmpty() ? Duration.between(start, end)
                         : Duration.parse("PT" + active.toUpperCase(java.util.Locale.ROOT));
@@ -256,6 +260,7 @@ public class GoogleHealthApiService {
         JsonNode operation = requestJson(update ? "PATCH" : "POST", update
                 ? "https://health.googleapis.com/v4/" + input.name() : BASE + "/dataTypes/exercise/dataPoints",
                 mapper.writeValueAsString(body), true);
+        invalidateHistory();
         return parseExerciseOperation(operation, true);
     }
 
@@ -268,6 +273,7 @@ public class GoogleHealthApiService {
         String parent = name.substring(0, name.indexOf("/dataPoints/"));
         JsonNode operation = requestJson("POST", "https://health.googleapis.com/v4/" + parent + "/dataPoints:batchDelete",
                 mapper.writeValueAsString(body), true);
+        invalidateHistory();
         var result = parseExerciseOperation(operation, false);
         return new ExerciseSaveResult("saved".equals(result.status()) ? "deleted" : "pending");
     }
@@ -301,6 +307,70 @@ public class GoogleHealthApiService {
         public int getStatus() { return status; }
     }
 
+    public record ExerciseHistory(List<ExerciseEntity> sessions, java.util.Map<LocalDate, Long> steps,
+                                  java.util.Map<LocalDate, Long> distanceMm) {}
+
+    private ExerciseHistory history;
+    private String historyAccessToken;
+    private java.time.Instant expiresAt;
+
+    private synchronized void invalidateHistory() {
+        history = null;
+        historyAccessToken = null;
+    }
+
+    public synchronized ExerciseHistory getExerciseHistory() throws Exception {
+        var credential = authService.getCredential();
+        if (credential == null || credential.getAccessToken() == null) {
+            invalidateHistory();
+            throw new HealthAccessException(401);
+        }
+        var token = credential.getAccessToken();
+        if (history != null && token.equals(historyAccessToken) && java.time.Instant.now().isBefore(expiresAt))
+            return history;
+
+        invalidateHistory();
+        var end = LocalDate.now(ZoneId.of("Asia/Tokyo")).plusDays(1);
+        var fresh = new ExerciseHistory(List.copyOf(readExercises(null)),
+                readDailyHistory("steps", "countSum", end), readDailyHistory("distance", "millimetersSum", end));
+        var current = authService.getCredential();
+        if (current == null || !token.equals(current.getAccessToken())) throw new HealthAccessException(401);
+        historyAccessToken = token;
+        expiresAt = java.time.Instant.now().plus(Duration.ofMinutes(15));
+        history = fresh;
+        return fresh;
+    }
+
+    // Rollups accept at most 90 days. An empty window can be a gap between devices.
+    private java.util.Map<LocalDate, Long> readDailyHistory(String type, String field, LocalDate end) throws Exception {
+        var values = new java.util.HashMap<LocalDate, Long>();
+        while (true) {
+            LocalDate start = end.minusDays(90);
+            int previousSize = values.size();
+            String token = "";
+            var seen = new java.util.HashSet<String>();
+            do {
+                var page = dailyRollup(type, start, end, token);
+                for (var point : page.path("rollupDataPoints")) {
+                    var date = point.path("civilStartTime").path("date");
+                    var day = LocalDate.of(date.path("year").asInt(), date.path("month").asInt(), date.path("day").asInt());
+                    long value = point.path(type).path(field).asLong();
+                    if (value > 0) values.put(day, value);
+                }
+                token = page.path("nextPageToken").asText("");
+                if (!token.isEmpty() && !seen.add(token)) throw new IOException("Repeated rollup page token.");
+            } while (!token.isEmpty());
+            if (values.size() == previousSize) {
+                var filter = type + ".interval.civil_start_time < \"" + start + "T00:00:00\"";
+                var earlier = requestJson("GET", BASE + "/dataTypes/" + type + "/dataPoints?pageSize=1&dataSourceFamily="
+                        + encode(ALL_SOURCES) + "&filter=" + encode(filter), null, true);
+                if (earlier.path("dataPoints").isEmpty()) break;
+            }
+            end = start;
+        }
+        return java.util.Map.copyOf(values);
+    }
+
     public FitbitActivityEntity getActivity(LocalDate date) throws Exception {
         return parseActivity(
                 dailyRollup("steps", date),
@@ -326,10 +396,15 @@ public class GoogleHealthApiService {
     }
 
     private JsonNode dailyRollup(String dataType, LocalDate date) throws Exception {
+        return dailyRollup(dataType, date, date.plusDays(1), "");
+    }
+
+    private JsonNode dailyRollup(String dataType, LocalDate date, LocalDate end, String token) throws Exception {
         var body = mapper.createObjectNode();
         var range = body.putObject("range");
         putCivilDate(range.putObject("start"), date);
-        putCivilDate(range.putObject("end"), date.plusDays(1));
+        putCivilDate(range.putObject("end"), end);
+        if (!token.isEmpty()) body.put("pageToken", token);
         body.put("windowSizeDays", 1);
         body.put("dataSourceFamily", ALL_SOURCES);
 

@@ -1,6 +1,6 @@
 <div class="monthly-report">
     <div class="monthly-tabs" role="group" aria-label="実績の種類">
-        @foreach (var tab in new[] { "アニメ", "本", "Steam" })
+        @foreach (var tab in new[] { "アニメ", "本", "Steam", "運動" })
         {
             <button aria-pressed="@(view == tab ? "true" : "false")" @onclick="() => SelectTab(tab)">@tab</button>
         }
@@ -20,6 +20,12 @@
             <MonthlyPanel Category="MonthlyPanel.Kind.Steam" OnDate="OnUnlockDate" />
         </div>
     }
+    @if (exerciseOpened)
+    {
+        <div class="monthly-panel" hidden="@(view != "運動")">
+            <MonthlyPanel Category="MonthlyPanel.Kind.Exercise" OnDate="OnExerciseDate" />
+        </div>
+    }
 </div>
 
 @code {
@@ -27,6 +33,8 @@
     [Parameter] public EventCallback<DateOnly> OnReadDate { get; set; }
     [Parameter] public EventCallback<DateOnly> OnUnlockDate { get; set; }
     private bool steamOpened;
+    [Parameter] public EventCallback<DateOnly> OnExerciseDate { get; set; }
+    private bool exerciseOpened;
     private string view = "アニメ";
     private bool booksOpened;
 
@@ -35,5 +43,6 @@
         view = tab;
         if (tab == "本") booksOpened = true;
         if (tab == "Steam") steamOpened = true;
+        if (tab == "運動") exerciseOpened = true;
     }
 }

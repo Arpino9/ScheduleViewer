@@ -68,6 +68,34 @@ public sealed class MonthlyAchievementTests
         Assert.Contains("0話 · 0作品", html);
     }
 
+    [Fact]
+    public async Task ExerciseContractAndBadgesUseSelectedMonth()
+    {
+        const string json = """
+            {"year":2026,"month":11,"visits":1,"steps":1234,"km":1.2,"kcal":120,
+             "days":[{"date":"2026-11-03","gym":true,"steps":1234,"km":1.2,"kcal":120,
+               "sessions":[{"exercise_type":"STRENGTH_TRAINING","display_name":"","notes":"チェストプレス25kg×45回<br>レッグプレス30kg×45回"},
+                           {"exercise_type":"TREADMILL","display_name":"","notes":""}]}],
+             "badges":[{"title":"ジム累計","unit":"回","target":1,"progress":1,"unlocked_on":"2026-11-03"},
+                       {"title":"月間ジム","unit":"回","target":4,"progress":1,"unlocked_on":null}]}
+            """;
+        using var http = new HttpClient(new Handler("?year=2026&month=11", json, "exercise/monthly"))
+            { BaseAddress = new Uri("https://example.org") };
+        var report = await new ScheduleViewerApiClient(http).GetMonthlyExerciseAsync(new DateOnly(2026, 11, 1));
+        Assert.Equal(new DateOnly(2026, 11, 3), Assert.Single(report.Days).Date);
+        var html = await RenderAsync(json, MonthlyPanel.Kind.Exercise);
+        foreach (var text in new[] { "2026/11/3 解除", "あと3回", "<progress", "チェストプレス25kg×45回",
+                                    "レッグプレス30kg×45回", "トレッドミル", "11/3", "120 kcal" })
+            Assert.Contains(text, html);
+    }
+
+    [Fact]
+    public async Task EmptyExerciseMonth()
+    {
+        var html = await RenderAsync("""{"year":2026,"month":1,"days":[],"badges":[]}""", MonthlyPanel.Kind.Exercise);
+        Assert.Contains("この月の運動記録はありません", html);
+    }
+
     private const string Unlocks = """
         {"year":2026,"month":12,"total_achievements":2,"achievements":[
           {"title":"ゲームA","achievement_name":"冒険の始まり","icon_url":"win.png","unlocked_date":"2026-12-31"},
