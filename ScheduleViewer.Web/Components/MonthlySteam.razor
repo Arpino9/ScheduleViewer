@@ -17,8 +17,15 @@
                 }
             </span>
             <span>
-                <strong>@item.Title</strong>
-                @if (!string.IsNullOrWhiteSpace(item.AchievementName)) { <span>@item.AchievementName</span> }
+                @if (string.IsNullOrWhiteSpace(item.AchievementName))
+                {
+                    <strong>@item.Title</strong>
+                }
+                else
+                {
+                    <strong>@item.AchievementName</strong>
+                    <span>@item.Title</span>
+                }
             </span>
             <time datetime="@item.UnlockedDate.ToString("yyyy-MM-dd")">@item.UnlockedDate.ToString("M/d") ›</time>
         </button>
