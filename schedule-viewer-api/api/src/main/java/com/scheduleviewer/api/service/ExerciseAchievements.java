@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 public final class ExerciseAchievements {
     private static final int[] VISITS = {1, 10, 25, 50, 100};
     private static final int[] MONTHLY = {4, 8, 12};
+    private static final int[] ANNUAL = {25, 50, 100};
     private static final int[] KM = {10, 50, 100, 250, 500};
     private static final int[] STEPS = {100000, 500000, 1000000};
     private static final int[] REPS = {100, 500, 1000};
@@ -51,8 +52,14 @@ public final class ExerciseAchievements {
                 if (current >= target) dates.putIfAbsent(target, date);
         }
         void emit(List<Badge> badges) {
-            for (int target : targets)
-                badges.add(new Badge(title, unit, target, dates.containsKey(target) ? target : current, dates.get(target)));
+            emit(badges, "", true);
+        }
+        void emit(List<Badge> badges, String prefix, boolean includeProgress) {
+            for (int target : targets) {
+                var date = dates.get(target);
+                if (includeProgress || date != null)
+                    badges.add(new Badge(prefix + title, unit, target, date == null ? current : target, date));
+            }
         }
     }
 
@@ -97,7 +104,13 @@ public final class ExerciseAchievements {
 
         var visits = new Counter("ジム累計", "回", VISITS);
         var monthly = new TreeMap<YearMonth, Counter>();
-        monthly.put(month == null ? YearMonth.from(today) : month, new Counter("月間ジム", "回", MONTHLY));
+        var annual = new TreeMap<Integer, Counter>();
+        boolean all = month == null && year == null;
+        var currentMonth = YearMonth.from(today);
+        if (month != null || all)
+            monthly.put(all ? currentMonth : month, new Counter("月間ジム", "回", MONTHLY));
+        if (year != null || all)
+            annual.put(all ? today.getYear() : year, new Counter("年間ジム", "回", ANNUAL));
         var weeks = new Counter("連続ジム", "週", WEEKS);
         var distance = new Counter("歩行距離", "km", KM);
         var steps = new Counter("累計歩数", "歩", STEPS);
@@ -123,6 +136,8 @@ public final class ExerciseAchievements {
                 visits.add(date, 1);
                 if (selected) monthly.computeIfAbsent(YearMonth.from(date),
                         key -> new Counter("月間ジム", "回", MONTHLY)).add(date, 1);
+                // 月表示でも年の初めから数え、年間目標の解除月を判定する。
+                annual.computeIfAbsent(date.getYear(), key -> new Counter("年間ジム", "回", ANNUAL)).add(date, 1);
                 var week = monday(date);
                 if (!week.equals(lastWeek)) {
                     if (!week.minusWeeks(1).equals(lastWeek)) weeks.current = 0;
@@ -141,22 +156,24 @@ public final class ExerciseAchievements {
         }
         if (lastWeek != null && lastWeek.isBefore(monday(today).minusWeeks(1))) weeks.current = 0;
         var badges = new ArrayList<Badge>();
-        monthly.forEach((period, counter) -> {
-            var rows = new ArrayList<Badge>();
-            counter.emit(rows);
-            for (var badge : rows) {
-                if (month != null) badges.add(badge);
-                else if (badge.unlockedOn != null || period.equals(YearMonth.from(today)))
-                    badges.add(new Badge(period.getYear() + "年" + period.getMonthValue() + "月 " + badge.title,
-                            badge.unit, badge.target, badge.progress, badge.unlockedOn));
-            }
-        });
-        for (var counter : List.of(visits, weeks, distance, steps, calories)) counter.emit(badges);
-        machines.values().forEach(c -> c.emit(badges));
-        if (year != null) {
-            badges.removeIf(b -> b.unlockedOn == null || b.unlockedOn.getYear() != year);
-            badges.sort(Comparator.comparing(Badge::unlockedOn).reversed());
+        var other = new ArrayList<Badge>();
+        if (month != null) monthly.get(month).emit(badges);
+        else monthly.forEach((period, counter) -> counter.emit(other,
+                period.getYear() + "年" + period.getMonthValue() + "月 ", all && period.equals(currentMonth)));
+
+        if (year != null) annual.get(year).emit(badges);
+        else annual.forEach((period, counter) -> counter.emit(other,
+                all ? period + "年 " : "", all && period == today.getYear()));
+
+        for (var counter : List.of(visits, weeks, distance, steps, calories)) counter.emit(other);
+        machines.values().forEach(c -> c.emit(other));
+        // 期間目標を先頭に固定し、それ以外は期間内の解除分だけを新しい順に並べる。
+        if (!all) {
+            other.removeIf(b -> b.unlockedOn == null || (month != null
+                    ? !month.equals(YearMonth.from(b.unlockedOn)) : b.unlockedOn.getYear() != year));
+            other.sort(Comparator.comparing(Badge::unlockedOn).reversed());
         }
+        badges.addAll(other);
         Collections.reverse(days);
         return new Monthly(month != null ? month.getYear() : year == null ? 0 : year,
                 month == null ? 0 : month.getMonthValue(), days.stream().filter(Day::gym).count(),
