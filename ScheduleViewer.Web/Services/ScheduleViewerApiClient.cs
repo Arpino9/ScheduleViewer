@@ -10,12 +10,15 @@ namespace ScheduleViewer.Web.Services;
 
 /// <summary>ScheduleViewer APIを呼び出し、Blazor画面用のレコードへ変換します。</summary>
 /// <param name="httpClient">ScheduleViewer APIのベースアドレスが設定されたHTTPクライアント。</param>
-public sealed class ScheduleViewerApiClient(HttpClient httpClient)
+public sealed class ScheduleViewerApiClient(HttpClient httpClient, IHttpClientFactory? clientFactory = null)
 {
     private static readonly JsonSerializerOptions AchievementJson = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
+
+    public Task<MonthlyExerciseReport> GetMonthlyExerciseAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+        => GetMonthlyAsync<MonthlyExerciseReport>("exercise", month, cancellationToken);
 
     public Task<MonthlyBookReport> GetMonthlyBooksAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
         => GetMonthlyAsync<MonthlyBookReport>("books", month, cancellationToken);
@@ -29,7 +32,8 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
     private async Task<T> GetMonthlyAsync<T>(string category, DateOnly? month, CancellationToken cancellationToken) where T : class
     {
         var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
-        return await httpClient.GetFromJsonAsync<T>(
+        using var historyClient = category == "exercise" ? clientFactory?.CreateClient("ExerciseHistory") : null;
+        return await (historyClient ?? httpClient).GetFromJsonAsync<T>(
             $"api/{category}/monthly" + query, AchievementJson, cancellationToken)
             ?? throw new JsonException("月別実績がありません。");
     }

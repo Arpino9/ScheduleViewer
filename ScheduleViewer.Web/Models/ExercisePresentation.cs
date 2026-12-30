@@ -12,8 +12,11 @@ public static class ExercisePresentation
         => value.ToOffset(TimeSpan.FromHours(9)).ToString("HH:mm");
 
     public static string ExerciseLabel(ExerciseRecord item)
-        => System.Text.RegularExpressions.Regex.IsMatch(item.DisplayName ?? "", @"[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}]")
-            ? item.DisplayName ?? "その他の運動" : item.ExerciseType switch
+        => ExerciseLabel(item.ExerciseType, item.DisplayName);
+
+    public static string ExerciseLabel(string type, string? displayName)
+        => System.Text.RegularExpressions.Regex.IsMatch(displayName ?? "", @"[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}]")
+            ? displayName ?? "その他の運動" : type switch
             {
                 "WALKING" => "ウォーキング", "RUNNING" => "ランニング",
                 "STRENGTH_TRAINING" => "筋力トレーニング", "FUNCTIONAL_STRENGTH_TRAINING" => "ファンクショナル筋力トレーニング",

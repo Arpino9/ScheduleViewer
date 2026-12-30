@@ -13,11 +13,15 @@
 }
 @if (loading)
 {
-    <p class="monthly-message" role="status">@(Category switch { Kind.Books => "読了記録", Kind.Steam => "Steam実績", _ => "視聴記録" })を読み込んでいます…</p>
+    <p class="monthly-message" role="status">@(Category switch { Kind.Books => "読了記録", Kind.Steam => "Steam実績", Kind.Exercise => "運動実績", _ => "視聴記録" })を読み込んでいます…</p>
 }
 else if (error != null)
 {
     <div class="monthly-message" role="alert">@error <button @onclick="() => LoadAsync(month)">再試行</button></div>
+}
+else if (exerciseReport != null)
+{
+    <MonthlyExercise Report="exerciseReport" OnDate="OnDate" />
 }
 else if (steamReport != null)
 {
@@ -68,7 +72,8 @@ else if (report != null)
     </div>
 }
 @code {
-    public enum Kind { Anime, Books, Steam }
+    public enum Kind { Anime, Books, Steam, Exercise }
+    private MonthlyExerciseReport? exerciseReport;
     private MonthlySteamReport? steamReport;
     [Parameter] public Kind Category { get; set; }
     [Parameter] public EventCallback<DateOnly> OnDate { get; set; }
@@ -95,6 +100,12 @@ else if (report != null)
         month = requested;
         try
         {
+            if (Category == Kind.Exercise)
+            {
+                exerciseReport = await Api.GetMonthlyExerciseAsync(requested, lifetime.Token);
+                month = new DateOnly(exerciseReport.Year, exerciseReport.Month, 1);
+                return;
+            }
             if (Category == Kind.Steam)
             {
                 steamReport = await Api.GetMonthlySteamAsync(requested, lifetime.Token);
@@ -111,6 +122,15 @@ else if (report != null)
             month = new DateOnly(report.Year, report.Month, 1);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException ex) when (Category == Kind.Exercise)
+        {
+            error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "設定の認証管理からGoogle Healthを認証してください。",
+                System.Net.HttpStatusCode.Forbidden => "運動の読み取り権限がありません。設定からGoogle Healthを再認証してください。",
+                _ => "Google Healthの運動実績を読み込めませんでした。"
+            };
+        }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
         {
             error = Category == Kind.Books ? "カレンダーの認証と読み込み状況を確認してください。" : "読み込み完了後に再試行するか、カレンダーとスプレッドシートの認証を確認してください。";

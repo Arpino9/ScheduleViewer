@@ -47,6 +47,15 @@ else
     });
 }
 
+// The first request may page through several years of Google Health history.
+var exerciseClient = builder.Services.AddHttpClient("ExerciseHistory", client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromMinutes(3);
+});
+if (authenticationEnabled)
+    exerciseClient.AddHttpMessageHandler<ApiAuthorizationMessageHandler>();
+
 builder.Services.AddScoped<ScheduleViewerApiClient>();
 
 await builder.Build().RunAsync();
