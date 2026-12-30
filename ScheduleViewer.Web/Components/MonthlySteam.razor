@@ -1,0 +1,32 @@
+<div class="monthly-summary" role="status">
+    <strong>実績解除 @(Report.TotalAchievements)件</strong>
+    @if (Report.TotalAchievements > 1) { <span>解除日の新しい順</span> }
+</div>
+<div class="monthly-list" @key="Report">
+    @if (Report.Achievements.Length == 0)
+    {
+        <p class="monthly-message">この月に解除したSteam実績はありません。</p>
+    }
+    @foreach (var item in Report.Achievements)
+    {
+        <button class="monthly-steam" @onclick="() => OnUnlockDate.InvokeAsync(item.UnlockedDate)">
+            <span aria-hidden="true">
+                @if (!string.IsNullOrWhiteSpace(item.IconUrl) && !failedImages.Contains(item.IconUrl))
+                {
+                    <img src="@item.IconUrl" alt="" loading="lazy" @onerror="() => failedImages.Add(item.IconUrl)" />
+                }
+            </span>
+            <span>
+                <strong>@item.Title</strong>
+                @if (!string.IsNullOrWhiteSpace(item.AchievementName)) { <span>@item.AchievementName</span> }
+            </span>
+            <time datetime="@item.UnlockedDate.ToString("yyyy-MM-dd")">@item.UnlockedDate.ToString("M/d") ›</time>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MonthlySteamReport Report { get; set; } = default!;
+    [Parameter] public EventCallback<DateOnly> OnUnlockDate { get; set; }
+    private readonly HashSet<string> failedImages = [];
+}

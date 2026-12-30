@@ -242,6 +242,10 @@ public class CalendarService {
         return initialized;
     }
 
+    public List<CalendarEventsEntity> findAllEvents() {
+        return List.copyOf(calendarEvents);
+    }
+
     public List<CalendarEventsEntity> findAllBooks() {
         return calendarEvents.stream().filter(CalendarEventsEntity::isBook).toList();
     }

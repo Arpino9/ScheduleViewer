@@ -17,19 +17,20 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient)
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    public async Task<MonthlyBookReport> GetMonthlyBooksAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
-    {
-        var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
-        return await httpClient.GetFromJsonAsync<MonthlyBookReport>(
-            "api/books/monthly" + query, AchievementJson, cancellationToken)
-            ?? throw new JsonException("月別実績がありません。");
-    }
+    public Task<MonthlyBookReport> GetMonthlyBooksAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+        => GetMonthlyAsync<MonthlyBookReport>("books", month, cancellationToken);
 
-    public async Task<MonthlyAnimeReport> GetMonthlyAnimeAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+    public Task<MonthlySteamReport> GetMonthlySteamAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+        => GetMonthlyAsync<MonthlySteamReport>("steam", month, cancellationToken);
+
+    public Task<MonthlyAnimeReport> GetMonthlyAnimeAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
+        => GetMonthlyAsync<MonthlyAnimeReport>("anime", month, cancellationToken);
+
+    private async Task<T> GetMonthlyAsync<T>(string category, DateOnly? month, CancellationToken cancellationToken) where T : class
     {
         var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
-        return await httpClient.GetFromJsonAsync<MonthlyAnimeReport>(
-            "api/anime/monthly" + query, AchievementJson, cancellationToken)
+        return await httpClient.GetFromJsonAsync<T>(
+            $"api/{category}/monthly" + query, AchievementJson, cancellationToken)
             ?? throw new JsonException("月別実績がありません。");
     }
 

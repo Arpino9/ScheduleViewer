@@ -36,16 +36,16 @@ public sealed class MonthlyAchievementTests
         Assert.Equal(new DateOnly(2026, 12, 29), work.Episodes[1].WatchedDate);
     }
 
-    private static async Task<string> RenderAsync(string json, bool books = false)
+    private static async Task<string> RenderAsync(string json, MonthlyPanel.Kind category = MonthlyPanel.Kind.Anime)
     {
-        using var http = new HttpClient(new Handler("", json, books ? "books/monthly" : "anime/monthly")) { BaseAddress = new Uri("https://example.org") };
+        using var http = new HttpClient(new Handler("", json, category.ToString().ToLowerInvariant() + "/monthly")) { BaseAddress = new Uri("https://example.org") };
         using var services = new ServiceCollection().AddLogging().AddSingleton(new ScheduleViewerApiClient(http)).BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var result = books
+            var result = category != MonthlyPanel.Kind.Anime
                 ? await renderer.RenderComponentAsync<MonthlyPanel>(Microsoft.AspNetCore.Components.ParameterView.FromDictionary(
-                    new Dictionary<string, object?> { [nameof(MonthlyPanel.Books)] = true }))
+                    new Dictionary<string, object?> { [nameof(MonthlyPanel.Category)] = category }))
                 : await renderer.RenderComponentAsync<MonthlyAchievements>();
             return WebUtility.HtmlDecode(result.ToHtmlString());
         });
@@ -66,6 +66,43 @@ public sealed class MonthlyAchievementTests
         var html = await RenderAsync("""{"year":2026,"month":1,"total_episodes":0,"total_works":0,"works":[]}""");
         Assert.Contains("この月の視聴記録はありません", html);
         Assert.Contains("0話 · 0作品", html);
+    }
+
+    private const string Unlocks = """
+        {"year":2026,"month":12,"total_achievements":2,"achievements":[
+          {"title":"ゲームA","achievement_name":"冒険の始まり","icon_url":"win.png","unlocked_date":"2026-12-31"},
+          {"title":"ゲームB","achievement_name":null,"icon_url":null,"unlocked_date":"2026-12-01"}]}
+        """;
+
+    [Fact]
+    public async Task SteamContractUsesRequestedMonth()
+    {
+        using var http = new HttpClient(new Handler("?year=2026&month=12", Unlocks, "steam/monthly"))
+            { BaseAddress = new Uri("https://example.org") };
+        var report = await new ScheduleViewerApiClient(http).GetMonthlySteamAsync(new DateOnly(2026, 12, 1));
+        Assert.Equal(2, report.TotalAchievements);
+        Assert.Equal(new DateOnly(2026, 12, 31), report.Achievements[0].UnlockedDate);
+        Assert.Equal("冒険の始まり", report.Achievements[0].AchievementName);
+        Assert.Null(report.Achievements[1].IconUrl);
+    }
+
+    [Fact]
+    public async Task SteamRendersIconsAndTitleOnlyRecords()
+    {
+        var html = await RenderAsync(Unlocks, MonthlyPanel.Kind.Steam);
+        foreach (var label in new[] { "2026-12", "前月", "次月", "実績解除 2件", "ゲームA", "冒険の始まり",
+            "win.png", "12/31", "ゲームB", "12/1" })
+            Assert.Contains(label, html);
+        Assert.Equal(1, html.Split("<img").Length - 1);
+    }
+
+    [Fact]
+    public async Task EmptySteamMonthRendersWithoutError()
+    {
+        var html = await RenderAsync("""{"year":2026,"month":1,"total_achievements":0,"achievements":[]}""",
+            MonthlyPanel.Kind.Steam);
+        Assert.Contains("この月に解除したSteam実績はありません", html);
+        Assert.Contains("実績解除 0件", html);
     }
 
     private const string Readings = """
@@ -90,7 +127,7 @@ public sealed class MonthlyAchievementTests
     [Fact]
     public async Task BooksRenderRecordedMetadataAndFallback()
     {
-        var html = await RenderAsync(Readings, true);
+        var html = await RenderAsync(Readings, MonthlyPanel.Kind.Books);
         foreach (var label in new[] { "2026-11", "前月", "次月", "2冊", "記録の本", "book.jpg", "作家",
             "出版社", "11/30", "表紙なし", "BOOK", "11/1" })
             Assert.Contains(label, html);
@@ -99,7 +136,7 @@ public sealed class MonthlyAchievementTests
     [Fact]
     public async Task EmptyBookMonthRendersWithoutError()
     {
-        var html = await RenderAsync("""{"year":2026,"month":1,"total_books":0,"books":[]}""", true);
+        var html = await RenderAsync("""{"year":2026,"month":1,"total_books":0,"books":[]}""", MonthlyPanel.Kind.Books);
         Assert.Contains("この月の読了記録はありません", html);
         Assert.Contains("0冊", html);
     }
