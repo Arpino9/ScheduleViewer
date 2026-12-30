@@ -1,0 +1,81 @@
+@using System.Globalization
+@inject ScheduleViewerApiClient Api
+@implements IDisposable
+
+@if (error != null)
+{
+    <div class="monthly-message" role="alert">@error <button @onclick="LoadAsync">再試行</button></div>
+}
+else if (report == null)
+{
+    <p class="monthly-message" role="status">全期間の実績を読み込んでいます…</p>
+}
+else
+{
+    <div class="monthly-list trophies">
+        <section class="trophy-score" aria-label="全カテゴリの解除率">
+            <div>全カテゴリで解除済み <strong>@report.Unlocked / @report.Total</strong></div>
+            <b>@report.Rate.ToString("0.#%")</b>
+            <progress max="1" value="@report.Rate.ToString(CultureInfo.InvariantCulture)" aria-label="解除率"></progress>
+        </section>
+        <div class="exercise-totals">
+            <span>完走 @Count(report.Anime, "作品")</span>
+            <span>読了 @Count(report.Books, "冊")</span>
+            <span>Steam @Count(report.Steam, "件")</span>
+            <span>ジム @Count(report.Visits, "回")</span>
+        </div>
+        @if (report.Anime == null || report.Books == null || report.Steam == null || report.Visits == null)
+        {
+            <small>未取得のカテゴリは集計対象外です。設定の認証管理をご確認ください。</small>
+            <button @onclick="RetryAsync">再取得</button>
+        }
+        <h3>あと少し <small>全カテゴリ</small></h3>
+        @if (report.Next.Length == 0) { <p>進行中のバッジはありません。</p> }
+        @foreach (var item in report.Next) { @Row(item) }
+        <h3>@Category のバッジ</h3>
+        @if (!report.Badges.Any(b => b.Category == Category)) { <p>表示できるバッジはありません。</p> }
+        @foreach (var item in report.Badges.Where(b => b.Category == Category)) { @Row(item) }
+    </div>
+}
+
+@code {
+    [Parameter] public string Category { get; set; } = "";
+    private AchievementTotals? report;
+    private static string Count(long? value, string unit) => value.HasValue ? $"{value:N0}{unit}" : "未取得";
+    private Task RetryAsync() { report = null; return LoadAsync(); }
+
+    private RenderFragment Row(Trophy item) => @<div class="trophy-row">
+        <small>@item.Category</small><strong>@item.Title</strong>
+        @if (item.Date is { } date)
+        {
+            <time>@date.ToString("yyyy/M/d") 解除</time>
+        }
+        else
+        {
+            <span>あと@((Math.Ceiling((item.Target - item.Progress) * 100) / 100).ToString("#,0.##"))@item.Unit</span>
+            <progress aria-label="@item.Title" max="@item.Target" value="@item.Progress.ToString(CultureInfo.InvariantCulture)"></progress>
+        }
+    </div>;
+
+    private readonly CancellationTokenSource lifetime = new();
+    private string? error;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            report = await Api.GetAchievementTotalsAsync(lifetime.Token);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            error = "実績を取得できませんでした。接続と設定の認証管理をご確認ください。";
+        }
+    }
+}

@@ -1,0 +1,86 @@
+@inject ScheduleViewerApiClient Api
+@implements IDisposable
+
+@if (error != null)
+{
+    <div class="monthly-message" role="alert">@error <button @onclick="LoadAsync">再試行</button></div>
+}
+else if (report is MonthlyBookReport books)
+{
+    <MonthlyBooks Report="books" OnReadDate="OnDate" />
+}
+else if (report is MonthlySteamReport steam)
+{
+    <MonthlySteam Report="steam" OnUnlockDate="OnDate" />
+}
+else if (report is MonthlyExerciseReport exercise)
+{
+    <MonthlyExercise Report="exercise" OnDate="OnDate" />
+}
+else if (report is AnnualAnimeReport anime)
+{
+    <div class="monthly-summary" role="status">
+        <strong>完走 @(anime.TotalWorks)作品 · 視聴 @(anime.TotalEpisodes)話</strong>
+    </div>
+    <div class="monthly-list">
+        @if (anime.Works.Length == 0)
+        {
+            <p class="monthly-message">この年の完走作品はありません。</p>
+        }
+        @foreach (var work in anime.Works)
+        {
+            @if (work.UnlockDate is { } date)
+            {
+                <button class="monthly-book annual-work" @onclick="() => OnDate.InvokeAsync(date)">
+                    <span class="monthly-cover">
+                        @if (!string.IsNullOrEmpty(work.TitleImageUrl))
+                        {
+                            <img loading="lazy" src="@work.TitleImageUrl" alt="" />
+                        }
+                        else { <span>▶</span> }
+                    </span>
+                    <span><strong>@work.Title</strong>全@(work.RegisteredCount)話</span>
+                    <time>@date.ToString("M/d") 完走 ›</time>
+                </button>
+            }
+        }
+    </div>
+}
+else
+{
+    <p class="monthly-message" role="status">年間実績を読み込んでいます…</p>
+}
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public string Category { get; set; } = "";
+    [Parameter] public EventCallback<DateOnly> OnDate { get; set; }
+    private object? report;
+    private readonly CancellationTokenSource lifetime = new();
+    private string? error;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            report = Category switch
+            {
+                "本" => await Api.GetAnnualBooksAsync(Year, lifetime.Token),
+                "Steam" => await Api.GetAnnualSteamAsync(Year, lifetime.Token),
+                "運動" => await Api.GetAnnualExerciseAsync(Year, lifetime.Token),
+                _ => await Api.GetAnnualAnimeAsync(Year, lifetime.Token)
+            };
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            error = "実績を取得できませんでした。接続と設定の認証管理をご確認ください。";
+        }
+    }
+}

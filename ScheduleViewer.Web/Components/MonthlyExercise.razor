@@ -3,8 +3,8 @@
 <div class="monthly-list exercise-month" @key="Report">
     <section aria-label="運動バッジ">
         <div class="exercise-heading">
-            <strong>運動バッジ　@earned / @Report.Badges.Length</strong>
-            <button aria-expanded="@(expanded ? "true" : "false")" @onclick="() => expanded = !expanded">
+            <strong>@(Report.Month == 0 ? $"年間の解除バッジ　{earned}件" : $"運動バッジ　{earned} / {Report.Badges.Length}")</strong>
+            <button hidden="@(Report.Badges.Length <= 4)" aria-expanded="@(expanded ? "true" : "false")" @onclick="() => expanded = !expanded">
                 @(expanded ? "閉じる ▴" : "すべて見る ▾")
             </button>
         </div>
@@ -27,7 +27,7 @@
                 </div>
             }
         </div>
-        <small>月間ジムは表示月、その他は全期間。連続記録は月曜始まりです。</small>
+        <small hidden="@(Report.Month == 0)">月間ジムは表示月、その他は全期間。連続記録は月曜始まりです。</small>
     </section>
     <div class="exercise-totals">
         <strong>ジム @(Report.Visits)回</strong>
@@ -37,7 +37,7 @@
     </div>
     @if (Report.Days.Length == 0)
     {
-        <p class="monthly-message">この月の運動記録はありません。</p>
+        <p class="monthly-message">この@(Report.Month == 0 ? "年" : "月")の運動記録はありません。</p>
     }
     @foreach (var day in Report.Days)
     {

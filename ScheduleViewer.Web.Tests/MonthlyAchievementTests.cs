@@ -25,6 +25,46 @@ public sealed class MonthlyAchievementTests
                        {"number":13,"subtitle":"最終回","watched_date":"2026-12-29"}]}]}
         """;
 
+    private static async Task<string> RenderPeriodAsync<T>(string path, string json, Dictionary<string, object?> parameters)
+        where T : Microsoft.AspNetCore.Components.IComponent
+    {
+        using var http = new HttpClient(new Handler("", json, path)) { BaseAddress = new Uri("https://example.org") };
+        using var services = new ServiceCollection().AddLogging().AddSingleton(new ScheduleViewerApiClient(http)).BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var result = await renderer.RenderComponentAsync<T>(Microsoft.AspNetCore.Components.ParameterView.FromDictionary(parameters));
+            return WebUtility.HtmlDecode(result.ToHtmlString());
+        });
+    }
+
+    [Fact]
+    public async Task AnnualCompletionShowsDatesAndEmptyYears()
+    {
+        var html = await RenderPeriodAsync<AnnualPanel>("anime/annual?year=2026", """
+            {"year":2026,"total_episodes":16,"total_works":1,"works":[
+              {"title":"キルミーベイベー","registered_count":13,"unlock_date":"2026-02-01"}]}
+            """, new() { ["Year"] = 2026, ["Category"] = "アニメ" });
+        Assert.Contains("完走 1作品 · 視聴 16話", html);
+        Assert.Contains("キルミーベイベー", html);
+        Assert.Contains("2/1 完走", html);
+        var empty = await RenderPeriodAsync<AnnualPanel>("books/annual?year=2024",
+            """{"year":2024,"month":0,"total_books":0,"books":[]}""", new() { ["Year"] = 2024, ["Category"] = "本" });
+        Assert.Contains("この年の読了記録はありません", empty);
+    }
+
+    [Fact]
+    public async Task TrophyCaseShowsGlobalCandidatesAndSelectedCategory()
+    {
+        var html = await RenderPeriodAsync<TrophyCase>("achievements/total", """
+            {"anime":1,"books":0,"steam":null,"visits":5,"unlocked":1,"total":2,"rate":0.5,
+             "next":[{"category":"運動","title":"月間ジム 8回","progress":5,"target":8,"unit":"回"}],
+             "badges":[{"category":"アニメ","title":"完走作品","date":"2026-11-02","progress":1,"target":1,"unit":"話"}]}
+            """, new() { ["Category"] = "アニメ" });
+        foreach (var label in new[] { "1 / 2", "50%", "あと少し", "あと3回", "月間ジム 8回", "<progress", "2026/11/2 解除", "未取得" })
+            Assert.Contains(label, html);
+    }
+
     [Fact]
     public async Task RequestedMonthUsesSnakeCaseContract()
     {
@@ -55,7 +95,7 @@ public sealed class MonthlyAchievementTests
     public async Task LatestMonthRendersEpisodesAndCompletion()
     {
         var html = await RenderAsync(December);
-        foreach (var label in new[] { "アニメ", "本", "Steam", "2026-12", "2話 · 1作品", "cover.jpg",
+        foreach (var label in new[] { "アニメ", "本", "Steam", "運動", "月間", "年間", "合計", "2026-12", "2話 · 1作品", "cover.jpg",
             "バカとテストと召喚獣", "完走", "第12話", "第13話", "最終回", "12/29" })
             Assert.Contains(label, html);
     }

@@ -5,7 +5,7 @@
 <div class="monthly-list" @key="Report">
     @if (Report.Books.Length == 0)
     {
-        <p class="monthly-message">この月の読了記録はありません。</p>
+        <p class="monthly-message">この@(Report.Month == 0 ? "年" : "月")の読了記録はありません。</p>
     }
     @foreach (var book in Report.Books)
     {

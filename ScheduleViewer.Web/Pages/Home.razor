@@ -354,7 +354,7 @@
         }
         else if (modal == "monthly")
         {
-            <MonthlyAchievements OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")'
+            <MonthlyAchievements OnTitle="title => achievementTitle = title" OnWatchDate='date => OpenMediaDateAsync(date, "anime")' OnReadDate='date => OpenMediaDateAsync(date, "books")'
                                  OnUnlockDate='date => OpenMediaDateAsync(date, "schedule")'
                                  OnExerciseDate='date => OpenMediaDateAsync(date, "health")' />
         }
@@ -618,7 +618,7 @@
     ];
     private long ExpenditureTotal => expenditureItems.Where(item => item.CanCalculate).Sum(item => item.Price);
     private string ModalEyebrow => modal switch { "exercise-add" or "exercise-edit" or "exercise-delete" or "exercise-detail" => "GOOGLE HEALTH", "map" => "MAP", "calendar" => "GOOGLE CALENDAR", "monthly" => "MONTHLY REPORT", "badges" => "ANIME ACHIEVEMENTS", "anime" => "WATCH LOG", "box" or "photo" => "ATTACHMENT", "settings" or "import" or "google-fit" => "SETTINGS", _ => "ACCOUNT" };
-    private string ModalTitle => modal switch { "exercise-detail" => "運動サマリー", "exercise-delete" => "運動記録を削除", "exercise-add" => "運動記録を追加", "exercise-edit" => "運動記録を編集", "map" => mapAddress, "calendar" => "カレンダーに登録", "monthly" => "月別実績", "badges" => "視聴済作品", "anime" => "アニメ視聴登録", "box" => "📎 Box ファイル添付", "photo" => "📷 写真添付", "settings" => "設定", "import" => "インポート", "google-fit" => "Google Fit", _ => "認証管理" };
+    private string ModalTitle => modal switch { "exercise-detail" => "運動サマリー", "exercise-delete" => "運動記録を削除", "exercise-add" => "運動記録を追加", "exercise-edit" => "運動記録を編集", "map" => mapAddress, "calendar" => "カレンダーに登録", "monthly" => achievementTitle, "badges" => "視聴済作品", "anime" => "アニメ視聴登録", "box" => "📎 Box ファイル添付", "photo" => "📷 写真添付", "settings" => "設定", "import" => "インポート", "google-fit" => "Google Fit", _ => "認証管理" };
     private string DateLabel => $"{selectedDate.Year}年{selectedDate.Month}月{selectedDate.Day}日（{Weekdays[((int)selectedDate.DayOfWeek+6)%7]}）";
     private (string Icon,string Text,string Temp) Weather => selectedDate.Day%3==0 ? ("☀️","晴れ","34° / 26°") : ("🌦️","くもり時々雨","31° / 25°");
     private string GetDayClass(CalendarDay d) { var c=new List<string>(); if(d.Other)c.Add("other"); if(d.Date==selectedDate)c.Add("selected"); if(d.Date==DateOnly.FromDateTime(DateTime.Today))c.Add("today"); if(d.Date.DayOfWeek==DayOfWeek.Saturday)c.Add("sat"); if(d.Date.DayOfWeek==DayOfWeek.Sunday)c.Add("sun"); return string.Join(' ',c); }
@@ -651,9 +651,11 @@
         calendarRegisterSaving = false;
         modal = "calendar";
     }
+    private string achievementTitle = "月別実績";
     private void ShowMonthlyAchievements()
     {
         sidebarOpen = false;
+        achievementTitle = "月別実績";
         modal = "monthly";
     }
 

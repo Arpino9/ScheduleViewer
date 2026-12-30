@@ -17,6 +17,21 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient, IHttpClientFa
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
+    public Task<AchievementTotals> GetAchievementTotalsAsync(CancellationToken token = default)
+        => GetReportAsync<AchievementTotals>("achievements/total", true, token);
+
+    public Task<AnnualAnimeReport> GetAnnualAnimeAsync(int year, CancellationToken token = default)
+        => GetReportAsync<AnnualAnimeReport>($"anime/annual?year={year}", false, token);
+
+    public Task<MonthlyBookReport> GetAnnualBooksAsync(int year, CancellationToken token = default)
+        => GetReportAsync<MonthlyBookReport>($"books/annual?year={year}", false, token);
+
+    public Task<MonthlySteamReport> GetAnnualSteamAsync(int year, CancellationToken token = default)
+        => GetReportAsync<MonthlySteamReport>($"steam/annual?year={year}", false, token);
+
+    public Task<MonthlyExerciseReport> GetAnnualExerciseAsync(int year, CancellationToken token = default)
+        => GetReportAsync<MonthlyExerciseReport>($"exercise/annual?year={year}", true, token);
+
     public Task<MonthlyExerciseReport> GetMonthlyExerciseAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
         => GetMonthlyAsync<MonthlyExerciseReport>("exercise", month, cancellationToken);
 
@@ -29,13 +44,18 @@ public sealed class ScheduleViewerApiClient(HttpClient httpClient, IHttpClientFa
     public Task<MonthlyAnimeReport> GetMonthlyAnimeAsync(DateOnly? month = null, CancellationToken cancellationToken = default)
         => GetMonthlyAsync<MonthlyAnimeReport>("anime", month, cancellationToken);
 
-    private async Task<T> GetMonthlyAsync<T>(string category, DateOnly? month, CancellationToken cancellationToken) where T : class
+    private Task<T> GetMonthlyAsync<T>(string category, DateOnly? month, CancellationToken cancellationToken) where T : class
     {
         var query = month is { } date ? $"?year={date.Year}&month={date.Month}" : "";
-        using var historyClient = category == "exercise" ? clientFactory?.CreateClient("ExerciseHistory") : null;
+        return GetReportAsync<T>($"{category}/monthly" + query, category == "exercise", cancellationToken);
+    }
+
+    private async Task<T> GetReportAsync<T>(string path, bool history, CancellationToken cancellationToken) where T : class
+    {
+        using var historyClient = history ? clientFactory?.CreateClient("ExerciseHistory") : null;
         return await (historyClient ?? httpClient).GetFromJsonAsync<T>(
-            $"api/{category}/monthly" + query, AchievementJson, cancellationToken)
-            ?? throw new JsonException("月別実績がありません。");
+            "api/" + path, AchievementJson, cancellationToken)
+            ?? throw new JsonException("実績がありません。");
     }
 
     public async Task<AnimeAchievementReport> GetAnimeAchievementsAsync(CancellationToken cancellationToken = default)
