@@ -27,7 +27,14 @@ public class AnimeAchievementService {
                        List<Integer> missingEpisodes, String titleImageUrl, String rarity) {}
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Achievement(String id, String name, String description, boolean unlocked,
-                              @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate unlockDate, String detail) {}
+                              @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate unlockDate, String detail,
+                              @com.fasterxml.jackson.annotation.JsonIgnore int target,
+                              @com.fasterxml.jackson.annotation.JsonIgnore int progress,
+                              @com.fasterxml.jackson.annotation.JsonIgnore String unit) {
+        Achievement(String id, String name, String description, boolean unlocked, LocalDate date, String detail) {
+            this(id, name, description, unlocked, date, detail, 1, 1, "");
+        }
+    }
 
     private static final Pattern EPISODE = Pattern.compile("^(.+?)第([0-9]{1,8})話$");
 
@@ -117,6 +124,21 @@ public class AnimeAchievementService {
         return match.find() ? match.group(1).strip() : "";
     }
 
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Annual(int year, int totalEpisodes, int totalWorks, List<Work> works) {}
+
+    public Annual annual(Collection<String> episodes, Map<String, String> images,
+                         List<CalendarEventsEntity> events, int year, LocalDate today) {
+        var history = history(episodes, images, events);
+        int views = history.series.values().stream().mapToInt(s ->
+                (int) s.views.stream().filter(v -> v.date.getYear() == year).count()).sum();
+        var completed = history.series.entrySet().stream()
+                .map(e -> e.getValue().result(today, history.covers.get(e.getKey())))
+                .filter(w -> w.unlockDate != null && w.unlockDate.getYear() == year)
+                .sorted(Comparator.comparing(Work::unlockDate).reversed()).toList();
+        return new Annual(year, views, completed.size(), completed);
+    }
+
     public Monthly monthly(Collection<String> episodes, Map<String, String> images,
                            List<CalendarEventsEntity> events, YearMonth requested, LocalDate today) {
         var history = history(episodes, images, events);
@@ -182,7 +204,8 @@ public class AnimeAchievementService {
         for (int target : targets) {
             boolean reached = dates.size() >= target;
             awards.add(new Achievement(id + "-" + target, name, target + unit, reached,
-                    reached ? dates.get(target - 1) : null, reached ? "達成" : "あと" + (target - dates.size()) + unit));
+                    reached ? dates.get(target - 1) : null, reached ? "達成" : "あと" + (target - dates.size()) + unit,
+                    target, Math.min(target, dates.size()), unit));
         }
     }
 }

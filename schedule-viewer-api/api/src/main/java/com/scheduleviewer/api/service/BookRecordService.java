@@ -43,6 +43,13 @@ public class BookRecordService {
         return new Monthly(month.getYear(), month.getMonthValue(), rows.size(), rows);
     }
 
+    public Monthly annual(List<CalendarEventsEntity> books, int year) {
+        var rows = books.stream().filter(event -> event.getStartDate().getYear() == year)
+                .sorted(Comparator.comparing(CalendarEventsEntity::getStartDate).reversed())
+                .map(event -> new Reading(parse(event))).toList();
+        return new Monthly(year, 0, rows.size(), rows);
+    }
+
     // 日別・月別とも記録時の書誌情報を使い、同名の別の巻を検索で拾わないようにする。
     public BookEntity parse(CalendarEventsEntity event) {
         var fields = new HashMap<String, String>();

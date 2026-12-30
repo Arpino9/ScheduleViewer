@@ -11,6 +11,12 @@ import java.time.*;
 @RestController
 @RequestMapping("/api/exercise")
 public record ExerciseController(GoogleHealthApiService health) {
+    @GetMapping("/annual")
+    public ExerciseAchievements.Monthly annual(@RequestParam("year") int year) {
+        AchievementController.validateYear(year);
+        return report(null, year, LocalDate.now(ZoneId.of("Asia/Tokyo")));
+    }
+
     @GetMapping("/monthly")
     public ExerciseAchievements.Monthly monthly(@RequestParam(value = "year", required = false) Integer year,
                                                 @RequestParam(value = "month", required = false) Integer month) {
@@ -18,8 +24,12 @@ public record ExerciseController(GoogleHealthApiService health) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var today = LocalDate.now(ZoneId.of("Asia/Tokyo"));
         var selected = year == null ? YearMonth.from(today) : YearMonth.of(year, month);
+        return report(selected, null, today);
+    }
+
+    private ExerciseAchievements.Monthly report(YearMonth selected, Integer year, LocalDate today) {
         try {
-            return ExerciseAchievements.calculate(health.getExerciseHistory(), selected, today);
+            return ExerciseAchievements.aggregate(health.getExerciseHistory(), selected, year, today);
         } catch (GoogleHealthApiService.HealthAccessException e) {
             throw new ResponseStatusException(HttpStatus.valueOf(e.getStatus()));
         } catch (Exception e) {

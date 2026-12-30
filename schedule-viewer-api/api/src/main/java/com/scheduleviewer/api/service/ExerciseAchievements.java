@@ -83,6 +83,11 @@ public final class ExerciseAchievements {
     }
 
     public static Monthly calculate(ExerciseHistory history, YearMonth month, LocalDate today) {
+        return aggregate(history, month, null, today);
+    }
+
+    // 年間・全期間でも累計バッジの初回解除日は全履歴から求める。
+    public static Monthly aggregate(ExerciseHistory history, YearMonth month, Integer year, LocalDate today) {
         var sessions = new TreeMap<LocalDate, List<ExerciseEntity>>();
         for (var e : history.sessions())
             sessions.computeIfAbsent(e.startTime().toLocalDate(), key -> new ArrayList<>()).add(e);
@@ -91,7 +96,8 @@ public final class ExerciseAchievements {
         dates.addAll(history.distanceMm().keySet());
 
         var visits = new Counter("ジム累計", "回", VISITS);
-        var monthly = new Counter("月間ジム", "回", MONTHLY);
+        var monthly = new TreeMap<YearMonth, Counter>();
+        monthly.put(month == null ? YearMonth.from(today) : month, new Counter("月間ジム", "回", MONTHLY));
         var weeks = new Counter("連続ジム", "週", WEEKS);
         var distance = new Counter("歩行距離", "km", KM);
         var steps = new Counter("累計歩数", "歩", STEPS);
@@ -102,7 +108,7 @@ public final class ExerciseAchievements {
         long totalMm = 0;
         for (var date : dates) {
             if (date.isAfter(today)) break;
-            boolean selected = YearMonth.from(date).equals(month);
+            boolean selected = month != null ? YearMonth.from(date).equals(month) : year == null || year == date.getYear();
             var records = sessions.getOrDefault(date, List.of());
             boolean gym = false;
             double kcal = 0;
@@ -115,7 +121,8 @@ public final class ExerciseAchievements {
             }
             if (gym) {
                 visits.add(date, 1);
-                if (selected) monthly.add(date, 1);
+                if (selected) monthly.computeIfAbsent(YearMonth.from(date),
+                        key -> new Counter("月間ジム", "回", MONTHLY)).add(date, 1);
                 var week = monday(date);
                 if (!week.equals(lastWeek)) {
                     if (!week.minusWeeks(1).equals(lastWeek)) weeks.current = 0;
@@ -134,10 +141,25 @@ public final class ExerciseAchievements {
         }
         if (lastWeek != null && lastWeek.isBefore(monday(today).minusWeeks(1))) weeks.current = 0;
         var badges = new ArrayList<Badge>();
-        for (var counter : List.of(monthly, visits, weeks, distance, steps, calories)) counter.emit(badges);
+        monthly.forEach((period, counter) -> {
+            var rows = new ArrayList<Badge>();
+            counter.emit(rows);
+            for (var badge : rows) {
+                if (month != null) badges.add(badge);
+                else if (badge.unlockedOn != null || period.equals(YearMonth.from(today)))
+                    badges.add(new Badge(period.getYear() + "年" + period.getMonthValue() + "月 " + badge.title,
+                            badge.unit, badge.target, badge.progress, badge.unlockedOn));
+            }
+        });
+        for (var counter : List.of(visits, weeks, distance, steps, calories)) counter.emit(badges);
         machines.values().forEach(c -> c.emit(badges));
+        if (year != null) {
+            badges.removeIf(b -> b.unlockedOn == null || b.unlockedOn.getYear() != year);
+            badges.sort(Comparator.comparing(Badge::unlockedOn).reversed());
+        }
         Collections.reverse(days);
-        return new Monthly(month.getYear(), month.getMonthValue(), (long) monthly.current,
+        return new Monthly(month != null ? month.getYear() : year == null ? 0 : year,
+                month == null ? 0 : month.getMonthValue(), days.stream().filter(Day::gym).count(),
                 days.stream().mapToLong(Day::steps).sum(), days.stream().mapToDouble(Day::km).sum(),
                 days.stream().mapToDouble(Day::kcal).sum(), days, badges);
     }

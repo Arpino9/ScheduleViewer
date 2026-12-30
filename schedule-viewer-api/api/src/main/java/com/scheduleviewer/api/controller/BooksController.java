@@ -29,6 +29,14 @@ public record BooksController(BooksService booksService, CalendarService calenda
                 .map(records::parse).toList();
     }
 
+    @GetMapping("/annual")
+    public BookRecordService.Monthly annual(@RequestParam("year") int year) {
+        AchievementController.validateYear(year);
+        if (!auth.hasToken("token_Calendar") || !calendar.isInitialized())
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+        return records.annual(calendar.findAllBooks(), year);
+    }
+
     @GetMapping("/monthly")
     public BookRecordService.Monthly monthly(@RequestParam(value = "year", required = false) Integer year,
                                              @RequestParam(value = "month", required = false) Integer month) {

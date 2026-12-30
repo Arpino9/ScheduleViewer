@@ -42,6 +42,10 @@ class SteamControllerTest {
                 new CalendarEventsEntity("Other", end, end.plusDays(1), "【Game】"),
                 new CalendarEventsEntity("", day.plusDays(1), day.plusDays(2), "【Game】"),
                 new CalendarEventsEntity("Win [1]", end.minusMinutes(1), end, "【Game】")));
+        mvc.perform(get("/api/steam/annual?year=2026")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_achievements").value(4));
+        mvc.perform(get("/api/steam/annual?year=2025")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_achievements").value(0));
         mvc.perform(get("/api/steam/monthly")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.year").value(2026)).andExpect(jsonPath("$.month").value(12))
                 .andExpect(jsonPath("$.total_achievements").value(3))

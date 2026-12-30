@@ -41,6 +41,26 @@ class ExerciseAchievementsTest {
         assertEquals(0, empty.steps());
     }
 
+    @Test void annualCountsMonthlyUnlocksAndExcludesExpiredGoals() {
+        var sessions = new ArrayList<ExerciseEntity>();
+        for (int i = 0; i < 5; i++) {
+            sessions.add(gym(day.plusDays(i), ""));
+            sessions.add(gym(day.minusMonths(1).plusDays(i), ""));
+        }
+        sessions.add(gym(day.minusYears(1), ""));
+        var history = new ExerciseHistory(sessions, Map.of(day, 125L), Map.of(day, 1250000L));
+        var annual = ExerciseAchievements.aggregate(history, null, 2026, day.plusDays(5));
+        assertEquals(10, annual.visits());
+        assertEquals(125, annual.steps());
+        assertEquals(1.25, annual.km());
+        assertEquals(2500, annual.kcal());
+        assertEquals(2, annual.badges().stream().filter(b -> b.title().contains("月間ジム")).count());
+        assertTrue(annual.badges().stream().allMatch(b -> b.unlockedOn().getYear() == 2026));
+        var all = ExerciseAchievements.aggregate(history, null, null, day.plusDays(5));
+        assertEquals(5, badge(all, "2026年11月 月間ジム", 8).progress());
+        assertFalse(all.badges().stream().anyMatch(b -> b.title().startsWith("2026年10月") && b.unlockedOn() == null));
+    }
+
     @Test void streakUsesMondayAndRetainsFirstUnlockAfterGap() {
         var sessions = new ArrayList<ExerciseEntity>();
         for (int i : new int[]{0, 5, 6, 13, 20, 35}) sessions.add(gym(day.plusDays(i), ""));

@@ -40,6 +40,10 @@ class BooksControllerTest {
         when(calendar.findAllBooks()).thenReturn(List.of(
                 new CalendarEventsEntity("月初", day.minusDays(30), day.minusDays(29), "【出版社】"),
                 book, new CalendarEventsEntity("元日", day.plusDays(1), day.plusDays(2), "【出版社】")));
+        mvc.perform(get("/api/books/annual?year=2026")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_books").value(2));
+        mvc.perform(get("/api/books/annual?year=2025")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_books").value(0));
         mvc.perform(get("/api/books/monthly")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.year").value(2027)).andExpect(jsonPath("$.month").value(1))
                 .andExpect(jsonPath("$.total_books").value(1))
