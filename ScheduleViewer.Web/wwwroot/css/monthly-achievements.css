@@ -76,3 +76,27 @@
     .monthly-tabs button { padding-inline:2px; min-width:0; font-size:13px }
     .exercise-totals { display:grid; grid-template-columns:1fr 1fr }
 }
+
+.period-switch { display:flex; margin:12px 20px 0; padding:3px; background:#e3edf7; border-radius:10px }
+.period-switch button { flex:1; background:transparent; border:0; min-height:34px; color:#45617b; font-weight:600 }
+.period-switch button[aria-pressed=true] { background:white; color:#154573; box-shadow:0 1px 4px #1d426426 }
+.monthly-controls input[type=number] { width:110px; text-align:center }
+.annual-work .monthly-cover { aspect-ratio:16/9 }
+.trophies { margin-top:14px; overflow-wrap:anywhere }
+.trophy-score { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; border-radius:12px;
+    padding:14px 16px; background:#153f67; color:white }
+.trophy-score strong { display:block; font-size:20px }
+.trophy-score b { font-size:24px; color:#abeada }
+.trophies progress { width:100%; height:9px; accent-color:#197860; grid-column:1/-1 }
+.trophy-score progress { accent-color:#68d7bd }
+.trophies .exercise-totals { margin:8px 0 }
+.trophies h3 { margin:18px 0 8px; font-size:16px; color:#154573 }
+.trophies small { color:#536981; font-weight:400 }
+.trophy-row { display:grid; grid-template-columns:4em minmax(0,1fr) auto; gap:6px; align-items:center;
+    background:white; border:1px solid #dae4ef; border-radius:10px; padding:10px 12px; margin-bottom:6px }
+.trophy-row time, .trophy-row span { font-size:13px; color:#146147; font-weight:600 }
+@media (max-width:600px) {
+    .period-switch { margin-inline:10px }
+    .trophy-row { grid-template-columns:1fr auto }
+    .trophy-row strong { grid-column:1/-1; grid-row:2 }
+}

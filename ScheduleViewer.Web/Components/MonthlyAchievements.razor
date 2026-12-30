@@ -5,25 +5,31 @@
             <button aria-pressed="@(view == tab ? "true" : "false")" @onclick="() => SelectTab(tab)">@tab</button>
         }
     </div>
-    <div class="monthly-panel" hidden="@(view != "アニメ")">
-        <MonthlyPanel OnDate="OnWatchDate" />
+    <div class="period-switch" role="group" aria-label="集計期間">
+        @foreach (var item in new[] { "月間", "年間", "合計" })
+        {
+            <button aria-pressed="@(period == item ? "true" : "false")" @onclick="() => ChangePeriod(item)">@item</button>
+        }
     </div>
-    @if (booksOpened)
+    @if (period == "年間")
     {
-        <div class="monthly-panel" hidden="@(view != "本")">
-            <MonthlyPanel Category="MonthlyPanel.Kind.Books" OnDate="OnReadDate" />
+        <div class="monthly-controls">
+            <button aria-label="前年" disabled="@(year == 1)" @onclick="() => year--">‹</button>
+            <input type="number" aria-label="表示年" min="1" max="9999" @bind="Year" />
+            <button aria-label="翌年" disabled="@(year == 9999)" @onclick="() => year++">›</button>
+        </div>
+        <div class="monthly-panel">
+            <AnnualPanel @key="(view, year)" Year="year" Category="@view" OnDate="Callback(view)" />
         </div>
     }
-    @if (steamOpened)
+    else if (period == "合計")
     {
-        <div class="monthly-panel" hidden="@(view != "Steam")">
-            <MonthlyPanel Category="MonthlyPanel.Kind.Steam" OnDate="OnUnlockDate" />
-        </div>
+        <TrophyCase Category="@view" />
     }
-    @if (exerciseOpened)
+    @foreach (var tab in opened)
     {
-        <div class="monthly-panel" hidden="@(view != "運動")">
-            <MonthlyPanel Category="MonthlyPanel.Kind.Exercise" OnDate="OnExerciseDate" />
+        <div @key="tab" class="monthly-panel" hidden="@(period != "月間" || view != tab)">
+            <MonthlyPanel Category="@(tab switch { "本" => MonthlyPanel.Kind.Books, "Steam" => MonthlyPanel.Kind.Steam, "運動" => MonthlyPanel.Kind.Exercise, _ => MonthlyPanel.Kind.Anime })" OnDate="Callback(tab)" />
         </div>
     }
 </div>
@@ -32,17 +38,28 @@
     [Parameter] public EventCallback<DateOnly> OnWatchDate { get; set; }
     [Parameter] public EventCallback<DateOnly> OnReadDate { get; set; }
     [Parameter] public EventCallback<DateOnly> OnUnlockDate { get; set; }
-    private bool steamOpened;
     [Parameter] public EventCallback<DateOnly> OnExerciseDate { get; set; }
-    private bool exerciseOpened;
+    [Parameter] public EventCallback<string> OnTitle { get; set; }
+    private readonly HashSet<string> opened = ["アニメ"];
     private string view = "アニメ";
-    private bool booksOpened;
+    private string period = "月間";
+    private int year = DateTime.UtcNow.AddHours(9).Year;
+    private int Year { get => year; set => year = Math.Clamp(value, 1, 9999); }
+    private EventCallback<DateOnly> Callback(string tab) => tab switch
+    {
+        "本" => OnReadDate, "Steam" => OnUnlockDate, "運動" => OnExerciseDate, _ => OnWatchDate
+    };
+
+    private Task ChangePeriod(string item)
+    {
+        period = item;
+        SelectTab(view);
+        return OnTitle.InvokeAsync(item == "月間" ? "月別実績" : item + "実績");
+    }
 
     private void SelectTab(string tab)
     {
         view = tab;
-        if (tab == "本") booksOpened = true;
-        if (tab == "Steam") steamOpened = true;
-        if (tab == "運動") exerciseOpened = true;
+        if (period == "月間") opened.Add(tab);
     }
 }

@@ -5,7 +5,7 @@
 <div class="monthly-list" @key="Report">
     @if (Report.Achievements.Length == 0)
     {
-        <p class="monthly-message">この月に解除したSteam実績はありません。</p>
+        <p class="monthly-message">この@(Report.Month == 0 ? "年" : "月")に解除したSteam実績はありません。</p>
     }
     @foreach (var item in Report.Achievements)
     {
