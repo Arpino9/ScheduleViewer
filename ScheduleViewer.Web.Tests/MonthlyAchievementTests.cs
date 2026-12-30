@@ -93,6 +93,8 @@ public sealed class MonthlyAchievementTests
         foreach (var label in new[] { "2026-12", "前月", "次月", "実績解除 2件", "ゲームA", "冒険の始まり",
             "win.png", "12/31", "ゲームB", "12/1" })
             Assert.Contains(label, html);
+        Assert.Matches(@"<strong>冒険の始まり</strong>\s*<span>ゲームA</span>", html);
+        Assert.Contains("<strong>ゲームB</strong>", html);
         Assert.Equal(1, html.Split("<img").Length - 1);
     }
 
