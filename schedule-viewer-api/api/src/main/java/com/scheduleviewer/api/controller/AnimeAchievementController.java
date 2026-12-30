@@ -24,6 +24,13 @@ public record AnimeAchievementController(GoogleAuthService auth, CalendarService
                 LocalDate.now(ZoneId.of("Asia/Tokyo")));
     }
 
+    @GetMapping("/api/anime/annual")
+    public AnimeAchievementService.Annual annual(@RequestParam("year") int year) {
+        AchievementController.validateYear(year);
+        return service.annual(registeredEpisodes(), sheets.animeTitleImages(), calendar.findAllAnime(),
+                year, LocalDate.now(ZoneId.of("Asia/Tokyo")));
+    }
+
     @GetMapping("/api/anime/monthly")
     public AnimeAchievementService.Monthly monthly(@RequestParam(value = "year", required = false) Integer year,
                                                    @RequestParam(value = "month", required = false) Integer month) {
