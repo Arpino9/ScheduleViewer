@@ -100,3 +100,9 @@
     .trophy-row { grid-template-columns:1fr auto }
     .trophy-row strong { grid-column:1/-1; grid-row:2 }
 }
+.training-summary { margin:12px 0; padding:12px; border:1px solid #dbe5ef; border-radius:10px }
+.training-summary.home-training { background:#f2faf7; border-color:#cce8df }
+.home-training .exercise-heading { color:#086653 }
+.training-row { display:flex; align-items:baseline; gap:6px 14px; flex-wrap:wrap; padding-top:8px; font-size:14px; font-variant-numeric:tabular-nums }
+.training-row b { flex:1 1 9em; overflow-wrap:anywhere }
+.training-row span:last-child { margin-left:auto }

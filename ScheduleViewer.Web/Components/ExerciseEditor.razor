@@ -25,6 +25,10 @@
         <label>開始日時（日本時間）<input type="datetime-local" step="1" @bind="startTime" @bind:format="yyyy-MM-ddTHH:mm:ss" /></label>
         <label>終了日時（日本時間）<input type="datetime-local" step="1" @bind="endTime" @bind:format="yyyy-MM-ddTHH:mm:ss" /></label>
         <label>Notes（詳細）<textarea rows="6" maxlength="10000" @bind="notes" placeholder="マシン名・重量・回数などを入力してください"></textarea></label>
+        @if (exerciseType == "STRENGTH_TRAINING")
+        {
+            <small>宅トレは「腕立て伏せ 10回」「プランク 45回」「スクワット 20回」「ダンベル(3kg) 15回」のように、1行に1種目ずつ入力してください。</small>
+        }
         <small>新規登録・日時変更時の運動時間は、開始から終了までの時間です。日時を変えない編集では既存の実活動時間を保持します。</small>
     </fieldset>
     @if (loading) { <LoadingState /> }

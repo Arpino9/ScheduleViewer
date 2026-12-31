@@ -1,0 +1,38 @@
+@if (Training.Machines.Length > 0)
+{
+    <section class="training-summary">
+        <div class="exercise-heading">
+            <strong>ジム · マシン別</strong>
+            <span>累計 @Weight(Training.MachineKg)</span>
+        </div>
+        @foreach (var item in Training.Machines)
+        {
+            <div class="training-row">
+                <b>@item.Name</b><span>使用 @(item.Sessions)回</span>
+                <span>累計 @Weight(item.Kg)</span>
+            </div>
+        }
+    </section>
+}
+<section class="training-summary home-training">
+    <div class="exercise-heading">
+        <strong>宅トレ</strong>
+        @if (Training.HomeDays > 0) { <span>実施 @(Training.HomeDays)日</span> }
+    </div>
+    @if (Training.Home.Length == 0)
+    {
+        <small>この期間の宅トレ記録はありません。</small>
+    }
+    @foreach (var item in Training.Home)
+    {
+        <div class="training-row">
+            <b>@item.Name</b><span>@item.Reps.ToString("N0")回</span>
+            @if (item.Kg > 0) { <span>累計 @Weight(item.Kg)</span> }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TrainingSummary Training { get; set; } = default!;
+    private static string Weight(decimal kg) => $"{kg:#,0.####}kg／{kg / 1000m:#,0.#######}トン";
+}
