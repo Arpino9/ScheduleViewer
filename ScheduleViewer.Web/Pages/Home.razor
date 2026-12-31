@@ -157,7 +157,7 @@
                             @foreach (var attachment in attachmentLinks)
                             {
                                 <a class="attachment-link-card" href="@attachment.Url" target="_blank" rel="noopener noreferrer">
-                                    <span class="attachment-link-icon">@GetAttachmentIcon(attachment.MimeType)</span>
+                                    <span class="attachment-link-icon">@attachment.Icon</span>
                                     <strong>@attachment.Title</strong>
                                     <small>@attachment.Url</small>
                                     <span class="attachment-link-arrow" aria-hidden="true">↗</span>
@@ -1077,18 +1077,6 @@
         if (task.DueDate is null) return "期限なし";
         var due = task.DueDate.Value;
         return due.TimeOfDay == TimeSpan.Zero ? due.ToString("M月d日") : due.ToString("M月d日 HH:mm");
-    }
-
-    private static string GetAttachmentIcon(string mimeType)
-    {
-        if (mimeType.Contains("pdf", StringComparison.OrdinalIgnoreCase)) return "📕";
-        if (mimeType.Contains("image", StringComparison.OrdinalIgnoreCase)) return "🖼️";
-        if (mimeType.Contains("video", StringComparison.OrdinalIgnoreCase)) return "🎬";
-        if (mimeType.Contains("audio", StringComparison.OrdinalIgnoreCase)) return "🎵";
-        if (mimeType.Contains("spreadsheet", StringComparison.OrdinalIgnoreCase) || mimeType.Contains("excel", StringComparison.OrdinalIgnoreCase)) return "📊";
-        if (mimeType.Contains("presentation", StringComparison.OrdinalIgnoreCase) || mimeType.Contains("powerpoint", StringComparison.OrdinalIgnoreCase)) return "📽️";
-        if (mimeType.Contains("document", StringComparison.OrdinalIgnoreCase) || mimeType.Contains("word", StringComparison.OrdinalIgnoreCase)) return "📘";
-        return "📎";
     }
 
     private void BeginLogout()
