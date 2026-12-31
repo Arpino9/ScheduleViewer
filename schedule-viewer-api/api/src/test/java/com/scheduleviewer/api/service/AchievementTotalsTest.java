@@ -1,6 +1,7 @@
 package com.scheduleviewer.api.service;
 
 import com.scheduleviewer.domain.entity.CalendarEventsEntity;
+import com.scheduleviewer.domain.entity.ExerciseEntity;
 import com.scheduleviewer.infrastructure.google.GoogleAuthService;
 import com.scheduleviewer.infrastructure.google.calendar.CalendarService;
 import com.scheduleviewer.infrastructure.google.health.GoogleHealthApiService;
@@ -65,5 +66,19 @@ class AchievementTotalsTest {
         assertEquals(1, partial.total());
         verify(sheets).episodeNames();
         verifyNoMoreInteractions(sheets);
+    }
+
+    @Test void totalIncludesHomeBadgesOnceAndKeepsGymVisitsSeparate() throws Exception {
+        var start = day.atStartOfDay().atOffset(ZoneOffset.ofHours(9));
+        var session = new ExerciseEntity("STRENGTH_TRAINING", "ダンベル(3kg)",
+                start, start.plusMinutes(10), 600, true, "100回", "", false, null);
+        when(health.getExerciseHistory()).thenReturn(new GoogleHealthApiService.ExerciseHistory(
+                List.of(session), Map.of(), Map.of()));
+        var report = service.get();
+        assertEquals(0L, report.visits());
+        assertEquals(1, report.training().homeDays());
+        assertEquals(300, report.training().home().getFirst().kg().intValueExact());
+        assertEquals(1, report.unlocked());
+        assertEquals("宅トレ · ダンベル 100回", report.badges().getFirst().title());
     }
 }
