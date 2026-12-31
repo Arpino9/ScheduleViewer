@@ -113,4 +113,45 @@ class ExerciseAchievementsTest {
         assertEquals(day.plusDays(13), badge(report, "月間ジム", 4).unlockedOn());
         assertEquals(day.plusDays(13), badge(report, "運動消費", 1000).unlockedOn());
     }
+    @Test void separatesMixedSessionsAndCountsEachMachineOncePerSession() {
+        var history = new ExerciseHistory(List.of(
+                gym(day.minusYears(1), "プレス 100kg×90回"),
+                gym(day, "プレス 25kg×10回×2セット、20kg×10回<br>ダンベル（３ｋｇ） / ４５回"),
+                gym(day, "プレス\n30kg\n10回"), gym(day, "ダンベル(2.5kg)\n10回")), Map.of(), Map.of());
+        var report = ExerciseAchievements.calculate(history, month, day);
+        assertEquals(1, report.visits());
+        var training = report.training();
+        assertEquals(1, training.homeDays());
+        assertEquals(2, training.machines().getFirst().sessions());
+        assertEquals(40, training.machines().getFirst().reps());
+        assertEquals(1000, training.machineKg().doubleValue());
+        assertEquals(55, training.home().getFirst().reps());
+        assertEquals(160, training.home().getFirst().kg().doubleValue());
+        assertEquals(day, badge(report, "マシン総重量", 10).unlockedOn());
+        assertEquals(1000, ExerciseAchievements.aggregate(history, null, 2026, day).training().machineKg().doubleValue());
+        var all = ExerciseAchievements.aggregate(history, null, null, day);
+        assertEquals(10000, all.training().machineKg().doubleValue());
+        assertEquals(3, all.training().machines().getFirst().sessions());
+    }
+
+    @Test void homeDaysAndBadgesUseFirstUnlockAndIgnoreLaterMonths() {
+        var sessions = new ArrayList<ExerciseEntity>();
+        for (int i = 0; i < 10; i++) sessions.add(gym(day.plusDays(i), "腕立て伏せ / 10回"));
+        sessions.add(gym(day, "プランク<br>45回\nスクワット 15回"));
+        sessions.add(gym(day.plusMonths(1), "プランク 100回"));
+        var history = new ExerciseHistory(sessions, Map.of(), Map.of());
+        var report = ExerciseAchievements.calculate(history, month, day.plusMonths(1));
+        assertEquals(0, report.visits());
+        assertEquals(10, report.training().homeDays());
+        assertTrue(report.days().getLast().sessions().getFirst().home());
+        assertTrue(report.training().machines().isEmpty());
+        var badges = report.training().homeBadges();
+        assertTrue(badges.stream().anyMatch(b -> b.title().equals("プランク") && b.progress() == 45));
+        assertTrue(badges.stream().anyMatch(b -> b.title().equals("腕立て伏せ") && day.plusDays(9).equals(b.unlockedOn())));
+        assertTrue(badges.stream().anyMatch(b -> b.title().equals("宅トレ累計") && day.plusDays(9).equals(b.unlockedOn())));
+        assertTrue(badges.stream().anyMatch(b -> b.title().equals("月間宅トレ") && day.plusDays(3).equals(b.unlockedOn())));
+        var empty = ExerciseAchievements.calculate(history, month.minusMonths(1), day.plusMonths(1));
+        assertTrue(empty.training().homeBadges().isEmpty());
+        assertTrue(empty.training().home().isEmpty());
+    }
 }

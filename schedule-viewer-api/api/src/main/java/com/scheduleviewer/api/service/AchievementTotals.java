@@ -19,7 +19,7 @@ public class AchievementTotals {
         double remaining() { return target - progress; }
     }
     public record Report(Integer anime, Integer books, Integer steam, Long visits, long unlocked,
-                         int total, double rate, List<Badge> next, List<Badge> badges) {}
+                         int total, double rate, List<Badge> next, List<Badge> badges, ExerciseAchievements.Training training) {}
 
     private final GoogleAuthService auth;
     private final CalendarService calendar;
@@ -61,6 +61,7 @@ public class AchievementTotals {
         var badges = new ArrayList<Badge>();
         Integer works = null, books = null, steam = null;
         Long visits = null;
+        ExerciseAchievements.Training training = null;
         if (ready) {
             var readings = calendar.findAllBooks();
             books = readings.size();
@@ -91,6 +92,10 @@ public class AchievementTotals {
         if (history != null) {
             var exercise = ExerciseAchievements.aggregate(history, null, null, today);
             visits = exercise.visits();
+            training = exercise.training();
+            for (var b : training.homeBadges())
+                badges.add(new Badge("運動", "宅トレ · " + b.title() + " " + b.target() + b.unit(),
+                        b.progress(), b.target(), b.unit(), b.unlockedOn()));
             for (var b : exercise.badges())
                 badges.add(new Badge("運動", b.title() + " " + b.target() + b.unit(),
                         b.progress(), b.target(), b.unit(), b.unlockedOn()));
@@ -101,7 +106,7 @@ public class AchievementTotals {
         long unlocked = badges.stream().filter(b -> b.date != null).count();
         var next = badges.stream().filter(b -> b.date == null && b.progress > 0).limit(5).toList();
         var report = new Report(works, books, steam, visits, unlocked, badges.size(),
-                badges.isEmpty() ? 0 : (double) unlocked / badges.size(), next, List.copyOf(badges));
+                badges.isEmpty() ? 0 : (double) unlocked / badges.size(), next, List.copyOf(badges), training);
         cache = new Cache(today, Instant.now().plusSeconds(300), ready, media, history, report);
         return report;
     }
