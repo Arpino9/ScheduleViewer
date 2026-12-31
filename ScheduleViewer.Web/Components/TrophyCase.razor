@@ -29,6 +29,10 @@ else
             <small>未取得のカテゴリは集計対象外です。設定の認証管理をご確認ください。</small>
             <button @onclick="RetryAsync">再取得</button>
         }
+        @if (Category == "運動" && report.Training is { } training)
+        {
+            <TrainingBreakdown Training="training" />
+        }
         <h3>あと少し <small>全カテゴリ</small></h3>
         @if (report.Next.Length == 0) { <p>進行中のバッジはありません。</p> }
         @foreach (var item in report.Next) { @Row(item) }

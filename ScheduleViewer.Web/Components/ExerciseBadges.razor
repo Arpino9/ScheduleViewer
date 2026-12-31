@@ -1,0 +1,37 @@
+@using System.Globalization
+
+<section aria-label="@Title">
+    <div class="exercise-heading">
+        <strong>@(Annual ? "年間" : "月間")の@(Title)　解除 @earned 件</strong>
+        <button hidden="@(Badges.Length <= 4)" aria-expanded="@(expanded ? "true" : "false")" @onclick="() => expanded = !expanded">
+            @(expanded ? "閉じる ▴" : "すべて見る ▾")
+        </button>
+    </div>
+    <div class="exercise-badges">
+        @foreach (var badge in expanded ? Badges : Badges.Take(4))
+        {
+            <div class="@(badge.UnlockedOn.HasValue ? "earned" : "locked")">
+                <b>@(badge.UnlockedOn.HasValue ? "🏅" : "☆") @badge.Title</b>
+                <strong>@badge.Target.ToString("N0")@badge.Unit</strong>
+                @if (badge.UnlockedOn is { } date)
+                {
+                    <small>@date.ToString("yyyy/M/d") 解除</small>
+                }
+                else
+                {
+                    <progress aria-label="@($"{badge.Title} {badge.Target}{badge.Unit}")" max="@badge.Target"
+                              value="@badge.Progress.ToString(CultureInfo.InvariantCulture)"></progress>
+                    <small>あと@((Math.Ceiling((badge.Target - badge.Progress) * 100) / 100).ToString("#,0.##"))@badge.Unit</small>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ExerciseBadge[] Badges { get; set; } = [];
+    [Parameter] public string Title { get; set; } = "運動バッジ";
+    [Parameter] public bool Annual { get; set; }
+    private bool expanded;
+    private int earned => Badges.Count(b => b.UnlockedOn.HasValue);
+}

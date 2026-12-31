@@ -1,40 +1,21 @@
-@using System.Globalization
-
 <div class="monthly-list exercise-month" @key="Report">
-    <section aria-label="運動バッジ">
-        <div class="exercise-heading">
-            <strong>@(Report.Month == 0 ? "年間" : "月間")の運動バッジ　解除 @earned 件</strong>
-            <button hidden="@(Report.Badges.Length <= 4)" aria-expanded="@(expanded ? "true" : "false")" @onclick="() => expanded = !expanded">
-                @(expanded ? "閉じる ▴" : "すべて見る ▾")
-            </button>
-        </div>
-        <div class="exercise-badges">
-            @foreach (var badge in expanded ? Report.Badges : Report.Badges.Take(4))
-            {
-                <div class="@(badge.UnlockedOn.HasValue ? "earned" : "locked")">
-                    <b>@(badge.UnlockedOn.HasValue ? "🏅" : "☆") @badge.Title</b>
-                    <strong>@badge.Target.ToString("N0")@badge.Unit</strong>
-                    @if (badge.UnlockedOn is { } date)
-                    {
-                        <small>@date.ToString("yyyy/M/d") 解除</small>
-                    }
-                    else
-                    {
-                        <progress aria-label="@($"{badge.Title} {badge.Target}{badge.Unit}")" max="@badge.Target"
-                                  value="@badge.Progress.ToString(CultureInfo.InvariantCulture)"></progress>
-                        <small>あと@((Math.Ceiling((badge.Target - badge.Progress) * 100) / 100).ToString("#,0.##"))@badge.Unit</small>
-                    }
-                </div>
-            }
-        </div>
-        <small>連続記録は月曜始まりです。</small>
-    </section>
+    <ExerciseBadges Badges="Report.Badges" Annual="@(Report.Month == 0)" />
+    <small>連続記録は月曜始まりです。</small>
     <div class="exercise-totals">
         <strong>ジム @(Report.Visits)回</strong>
         <span>@Report.Steps.ToString("N0")歩</span>
         <span>@Report.Km.ToString("0.##") km</span>
         <span>運動 @Report.Kcal.ToString("N0") kcal</span>
     </div>
+    @if (Report.Training is { } training)
+    {
+        <TrainingBreakdown Training="training" />
+        @if (training.HomeBadges.Length > 0)
+        {
+            <ExerciseBadges Title="宅トレバッジ" Annual="@(Report.Month == 0)" Badges="training.HomeBadges" />
+            <small>月間目標は月ごとに集計。累計目標は表示期間末までの進捗と期間内の解除を表示します。</small>
+        }
+    }
     @if (Report.Days.Length == 0)
     {
         <p class="monthly-message">この@(Report.Month == 0 ? "年" : "月")の運動記録はありません。</p>
@@ -46,7 +27,7 @@
             <span>
                 @foreach (var session in day.Sessions)
                 {
-                    <b>@ExercisePresentation.ExerciseIcon(session.ExerciseType) @ExercisePresentation.ExerciseLabel(session.ExerciseType, session.DisplayName)</b>
+                    <b>@ExercisePresentation.ExerciseIcon(session.ExerciseType) @(session.Home ? (session.Gym ? "ジム・宅トレ · " : "宅トレ · ") : "")@ExercisePresentation.ExerciseLabel(session.ExerciseType, session.DisplayName)</b>
                     @foreach (var line in ExercisePresentation.NoteLines(session.Notes))
                     {
                         if (!string.IsNullOrWhiteSpace(line)) { <span>@line</span> }
@@ -62,6 +43,4 @@
 @code {
     [Parameter, EditorRequired] public MonthlyExerciseReport Report { get; set; } = default!;
     [Parameter] public EventCallback<DateOnly> OnDate { get; set; }
-    private bool expanded;
-    private int earned => Report.Badges.Count(b => b.UnlockedOn.HasValue);
 }

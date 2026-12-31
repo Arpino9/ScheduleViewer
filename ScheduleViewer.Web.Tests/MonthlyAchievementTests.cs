@@ -129,6 +129,37 @@ public sealed class MonthlyAchievementTests
             Assert.Contains(text, html);
     }
 
+    private const string TrainingJson = """
+        {"machines":[{"name":"プレス","sessions":2,"reps":40,"kg":1000}],"machine_kg":1000,
+         "home_days":1,"home":[{"name":"ダンベル","sessions":1,"reps":45,"kg":135}],
+         "home_badges":[{"title":"ダンベル","unit":"回","target":100,"progress":45}]}
+        """;
+
+    [Fact]
+    public async Task TrainingBreakdownAppearsAcrossPeriods()
+    {
+        var json = $$"""
+            {"year":2026,"month":11,"days":[{"date":"2026-11-03","sessions":[
+             {"exercise_type":"STRENGTH_TRAINING","home":true,"notes":"ダンベル(3kg) 45回","display_name":""}]}],
+             "badges":[],"training":{{TrainingJson}} }
+            """;
+        var monthly = await RenderAsync(json, MonthlyPanel.Kind.Exercise);
+        Assert.Contains("宅トレバッジ", monthly);
+        Assert.Contains("あと55回", monthly);
+        Assert.Contains("ダンベル(3kg) 45回", monthly);
+        var annual = await RenderPeriodAsync<AnnualPanel>("exercise/annual?year=2026",
+            json.Replace("\"month\":11", "\"month\":0"), new() { ["Year"] = 2026, ["Category"] = "運動" });
+        var total = await RenderPeriodAsync<TrophyCase>("achievements/total",
+            $$"""{"visits":2,"next":[],"badges":[],"training":{{TrainingJson}} }""", new() { ["Category"] = "運動" });
+        foreach (var html in new[] { monthly, annual, total })
+        {
+            Assert.Contains("使用 2回", html);
+            Assert.Contains("1,000kg／1トン", html);
+            Assert.Contains("実施 1日", html);
+            Assert.Contains("135kg／0.135トン", html);
+        }
+    }
+
     [Fact]
     public async Task DecemberKeepsAllMonthlyGoalsVisibleAlongsideNewUnlocks()
     {
